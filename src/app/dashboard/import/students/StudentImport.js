@@ -52,7 +52,7 @@ export default function StudentImport({ classes }) {
           {preview?.error && <p className="error" role="alert">{preview.error}</p>}
         </form>
         <p className="muted small">
-          Column A is the student number, column B is the student name. Numbers like 1 become 0001.
+          Column A is the student number, column B is the student name. Numbers like 1 become 001.
         </p>
       </section>
 

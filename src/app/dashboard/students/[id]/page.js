@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
-import { loadResults, weighted, groupBy, bandOf, judge, BAND_LABEL, fmt } from "@/lib/analytics";
+import { loadResults, weighted, groupBy, bandOf, judge, BANDS, BAND_LABEL, fmt } from "@/lib/analytics";
 import ScoreBar from "@/components/ScoreBar";
+import { BarChart, PieChart } from "@/components/charts";
 
 export const dynamic = "force-dynamic";
 
@@ -46,6 +47,13 @@ export default async function StudentProfile({ params }) {
   const band = bandOf(overall);
   const strengths = subjects.filter((s) => s.strengths.length).sort((a, b) => b.avg - a.avg);
   const weaknesses = subjects.filter((s) => s.weaknesses.length).sort((a, b) => a.avg - b.avg);
+
+  // Gap to the "strong" target, by subject: where the most points can be gained.
+  const gapSlices = subjects
+    .filter((s) => s.avg < BANDS.strong)
+    .map((s) => ({ label: s.name, value: BANDS.strong - s.avg }))
+    .sort((a, b) => b.value - a.value)
+    .map((s, i) => ({ ...s, cls: `p${(i % 6) + 1}` }));
 
   return (
     <>
@@ -98,6 +106,29 @@ export default async function StudentProfile({ params }) {
                     </li>
                   ))}
                 </ul>
+              )}
+            </section>
+          </div>
+
+          <div className="grid-2">
+            <section className="card">
+              <h2>Compared with the class</h2>
+              <BarChart
+                label="Student score and class average by subject"
+                categories={subjects.map((s) => s.name)}
+                series={[
+                  { name: "This student", cls: "accent", values: subjects.map((s) => s.avg) },
+                  { name: "Class average", cls: "muted", values: subjects.map((s) => s.classAvg) },
+                ]}
+              />
+            </section>
+            <section className="card">
+              <h2>Where to focus</h2>
+              <p className="muted small">Share of the gap to the {BANDS.strong}% target, by subject.</p>
+              {gapSlices.length > 0 ? (
+                <PieChart label="Share of the gap to the target by subject" slices={gapSlices} unit=" pts" />
+              ) : (
+                <p className="muted">Every subject is at or above the {BANDS.strong}% target.</p>
               )}
             </section>
           </div>

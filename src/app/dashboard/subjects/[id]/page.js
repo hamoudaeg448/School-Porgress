@@ -2,8 +2,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { getCurrentYear } from "@/lib/year";
-import { loadResults, weighted, groupBy, bandOf, BANDS, BAND_LABEL, fmt } from "@/lib/analytics";
+import { loadResults, weighted, groupBy, bandOf, bandSlices, BANDS, fmt } from "@/lib/analytics";
 import ScoreBar from "@/components/ScoreBar";
+import { BarChart, PieChart } from "@/components/charts";
 
 export const dynamic = "force-dynamic";
 
@@ -51,6 +52,14 @@ export default async function SubjectPage({ params, searchParams }) {
   const overall = weighted(rows);
   const bands = { strong: 0, ontrack: 0, support: 0 };
   perStudent.forEach((s) => bands[bandOf(s.avg)]++);
+  const buckets = Array.from({ length: 10 }, (_, i) => ({
+    label: i === 9 ? "90–100" : `${i * 10}–${i * 10 + 9}`,
+    count: 0,
+    cls: i * 10 >= BANDS.strong ? "strong" : i * 10 >= BANDS.onTrack ? "ontrack" : "support",
+  }));
+  perStudent.forEach((s) => buckets[Math.min(9, Math.floor(s.avg / 10))].count++);
+  const histMax = Math.max(4, Math.ceil(Math.max(...buckets.map((b) => b.count)) / 4) * 4);
+
   const best = perStudent.reduce((m, s) => (m == null || s.avg > m ? s.avg : m), null);
   const worst = perStudent.reduce((m, s) => (m == null || s.avg < m ? s.avg : m), null);
 
@@ -113,11 +122,7 @@ export default async function SubjectPage({ params, searchParams }) {
           <div className="grid-2">
             <section className="card">
               <h2>Student performance</h2>
-              <ul className="bands">
-                <li><span className="chip strong">{BAND_LABEL.strong}</span> {bands.strong} <small>{BANDS.strong}% and above</small></li>
-                <li><span className="chip ontrack">{BAND_LABEL.ontrack}</span> {bands.ontrack} <small>{BANDS.onTrack}–{BANDS.strong - 1}%</small></li>
-                <li><span className="chip support">{BAND_LABEL.support}</span> {bands.support} <small>below {BANDS.onTrack}%</small></li>
-              </ul>
+              <PieChart label="Student performance" slices={bandSlices(bands)} />
               {byTerm.length > 0 && (
                 <>
                   <h2 className="sub">Average by term</h2>
@@ -147,6 +152,18 @@ export default async function SubjectPage({ params, searchParams }) {
               </ul>
             </section>
           </div>
+
+          <section className="card">
+            <h2>Score distribution</h2>
+            <p className="muted small">Number of students in each score range (percent).</p>
+            <BarChart
+              label="Number of students by score range"
+              categories={buckets.map((b) => b.label)}
+              series={[{ name: "Students", classes: buckets.map((b) => b.cls), values: buckets.map((b) => b.count) }]}
+              max={histMax}
+              height={180}
+            />
+          </section>
 
           <section className="card">
             <h2>Every student</h2>

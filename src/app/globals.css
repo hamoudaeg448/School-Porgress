@@ -133,3 +133,31 @@ select { width: 11rem; padding: .6rem .7rem; margin-top: .3rem; border: 1px soli
 .preview select { width: 100%; max-width: 22rem; }
 .mark-list { list-style: none; margin: .4rem 0 0; padding: 0; font-size: .9rem; }
 details summary { cursor: pointer; color: var(--accent); }
+
+/* charts */
+:root { --p1: #0e5c63; --p2: #c2410c; --p3: #6d4aa8; --p4: #9a7400; --p5: #2f6fa8; --p6: #a3366b; }
+@media (prefers-color-scheme: dark) {
+  :root { --p1: #4fb3ba; --p2: #ff9a62; --p3: #b79cf0; --p4: #e6c24d; --p5: #6fb1ea; --p6: #f08cbd; }
+}
+.f-strong { fill: var(--good); background: var(--good); }
+.f-ontrack { fill: var(--mid); background: var(--mid); }
+.f-support { fill: var(--bad); background: var(--bad); }
+.f-accent { fill: var(--accent); background: var(--accent); }
+.f-muted { fill: var(--muted); background: var(--muted); }
+.f-empty { fill: var(--line); background: var(--line); }
+.f-p1 { fill: var(--p1); background: var(--p1); } .f-p2 { fill: var(--p2); background: var(--p2); }
+.f-p3 { fill: var(--p3); background: var(--p3); } .f-p4 { fill: var(--p4); background: var(--p4); }
+.f-p5 { fill: var(--p5); background: var(--p5); } .f-p6 { fill: var(--p6); background: var(--p6); }
+.chart { margin: 0; }
+.chart-svg { width: 100%; height: auto; max-height: 20rem; display: block; }
+.chart-svg text { fill: var(--muted); font-size: 11px; font-family: inherit; }
+.chart-svg text.val { fill: var(--ink); }
+.chart-svg .grid { stroke: var(--line); stroke-width: 1; }
+.legend { list-style: none; margin: .75rem 0 0; padding: 0; display: grid; gap: .35rem; font-size: .9rem; }
+.legend.inline { display: flex; flex-wrap: wrap; gap: 1rem; }
+.swatch { display: inline-block; width: .8rem; height: .8rem; border-radius: 3px; margin-right: .3rem; vertical-align: -1px; }
+.pie { display: grid; grid-template-columns: 9rem 1fr; gap: 1.25rem; align-items: center; }
+.pie .legend { margin: 0; }
+.pie-svg { width: 9rem; height: 9rem; }
+.pie-svg path, .pie-svg circle { stroke: var(--surface); stroke-width: 2; }
+@media (max-width: 520px) { .pie { grid-template-columns: 1fr; justify-items: start; } }

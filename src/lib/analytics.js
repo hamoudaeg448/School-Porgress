@@ -11,6 +11,12 @@ export function bandOf(p) {
   return "support";
 }
 
+export const bandSlices = (b) => [
+  { label: `${BAND_LABEL.strong} (${BANDS.strong}% and above)`, value: b.strong, cls: "strong" },
+  { label: `${BAND_LABEL.ontrack} (${BANDS.onTrack}–${BANDS.strong - 1}%)`, value: b.ontrack, cls: "ontrack" },
+  { label: `${BAND_LABEL.support} (below ${BANDS.onTrack}%)`, value: b.support, cls: "support" },
+];
+
 export const fmt = (n) => (n == null ? "—" : `${Math.round(n)}%`);
 const r = (n) => Math.round(n);
 

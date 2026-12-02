@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { getCurrentYear } from "@/lib/year";
-import { loadResults, weighted, groupBy, bandOf, BANDS, BAND_LABEL, fmt } from "@/lib/analytics";
+import { loadResults, weighted, groupBy, bandOf, bandSlices, fmt } from "@/lib/analytics";
 import ScoreBar from "@/components/ScoreBar";
+import { PieChart } from "@/components/charts";
 
 export const dynamic = "force-dynamic";
 
@@ -94,11 +95,7 @@ export default async function Dashboard() {
 
             <section className="card">
               <h2>Student performance</h2>
-              <ul className="bands">
-                <li><span className="chip strong">{BAND_LABEL.strong}</span> {bands.strong} <small>{BANDS.strong}% and above</small></li>
-                <li><span className="chip ontrack">{BAND_LABEL.ontrack}</span> {bands.ontrack} <small>{BANDS.onTrack}–{BANDS.strong - 1}%</small></li>
-                <li><span className="chip support">{BAND_LABEL.support}</span> {bands.support} <small>below {BANDS.onTrack}%</small></li>
-              </ul>
+              <PieChart label="Student performance" slices={bandSlices(bands)} />
               {terms.length > 0 && (
                 <>
                   <h2 className="sub">Average by term</h2>
