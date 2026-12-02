@@ -1,42 +1,6 @@
 import { unzipSync, strFromU8 } from "fflate";
 
-// ---------- names ----------
-export function normName(s) {
-  return String(s || "")
-    .normalize("NFKD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9\u0600-\u06ff]+/g, " ")
-    .trim();
-}
-// Same words in any order, any case, any spacing -> same key.
-export const nameKey = (s) => normName(s).split(" ").filter(Boolean).sort().join(" ");
-
-function lev(a, b) {
-  if (!a.length) return b.length;
-  if (!b.length) return a.length;
-  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
-  for (let i = 1; i <= a.length; i++) {
-    const cur = [i];
-    for (let j = 1; j <= b.length; j++)
-      cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
-    prev = cur;
-  }
-  return prev[b.length];
-}
-
-// 0..1, used only to suggest likely matches for names that do not match exactly.
-export function similarity(a, b) {
-  const x = normName(a);
-  const y = normName(b);
-  if (!x || !y) return 0;
-  const chars = 1 - lev(x, y) / Math.max(x.length, y.length);
-  const ta = new Set(x.split(" "));
-  const tb = new Set(y.split(" "));
-  let common = 0;
-  ta.forEach((t) => tb.has(t) && common++);
-  return Math.max(chars, common / (ta.size + tb.size - common));
-}
+export { normName, nameKey, similarity } from "./names";
 
 // ---------- reading the Word file ----------
 function decode(s) {

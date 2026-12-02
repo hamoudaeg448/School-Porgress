@@ -161,3 +161,11 @@ details summary { cursor: pointer; color: var(--accent); }
 .pie-svg { width: 9rem; height: 9rem; }
 .pie-svg path, .pie-svg circle { stroke: var(--surface); stroke-width: 2; }
 @media (max-width: 520px) { .pie { grid-template-columns: 1fr; justify-items: start; } }
+
+.cols input:not([type]) { min-width: 9rem; margin-top: 0; }
+.cols td:nth-child(5) input { min-width: 14rem; }
+.table-wrap + form { margin-top: 1rem; }
+.cols input[type="number"] { width: 5.5rem; margin-top: 0; }
+.cols input[type="date"], .cols select { width: 9.5rem; margin-top: 0; }
+.cols input[type="checkbox"], label.check input[type="checkbox"] { width: auto; margin: 0 .4rem 0 0; }
+label.check { display: flex; align-items: center; flex-basis: 100%; font-size: .95rem; }
