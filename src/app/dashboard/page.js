@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { getCurrentYear } from "@/lib/year";
-import { loadResults, weighted, groupBy, bandOf, bandSlices, fmt } from "@/lib/analytics";
+import { loadResults, weighted, groupBy, bandOf, bandSlices, loadAssessments, mergeAssessments, isReportResult, fmt } from "@/lib/analytics";
 import ScoreBar from "@/components/ScoreBar";
 import { PieChart } from "@/components/charts";
 
@@ -24,6 +24,10 @@ export default async function Dashboard() {
     db.assessment.count({ where: { term: { yearId: year.id } } }),
     loadResults(year.id),
   ]);
+
+  const quizzes = mergeAssessments((await loadAssessments(year.id)).filter((a) => !isReportResult(a)))
+    .sort((a, b) => b.date - a.date)
+    .slice(0, 6);
 
   const overall = weighted(rows);
   const subjects = [...groupBy(rows, (x) => x.subject)]
@@ -112,6 +116,35 @@ export default async function Dashboard() {
               )}
             </section>
           </div>
+
+          {quizzes.length > 0 && (
+            <section className="card">
+              <h2>Latest quizzes</h2>
+              <div className="table-wrap flat">
+                <table>
+                  <thead>
+                    <tr><th>Quiz</th><th>Subject</th><th>Topic</th><th>Students</th><th>Class average</th></tr>
+                  </thead>
+                  <tbody>
+                    {quizzes.map((q) => (
+                      <tr key={q.key}>
+                        <td>{q.title}</td>
+                        <td><Link href={`/dashboard/subjects/${q.subjectId}`}>{q.subject}</Link></td>
+                        <td>{q.topic || <span className="muted">—</span>}</td>
+                        <td>{q.students}</td>
+                        <td>
+                          <div className="score-cell">
+                            <ScoreBar value={q.avg} label={q.title} />
+                            <strong>{fmt(q.avg)}</strong>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
 
           <section className="card">
             <h2>Students who need the most support</h2>

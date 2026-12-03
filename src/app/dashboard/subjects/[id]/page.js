@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { getCurrentYear } from "@/lib/year";
-import { loadResults, weighted, groupBy, bandOf, bandSlices, BANDS, BAND_LABEL, fmt } from "@/lib/analytics";
+import { loadResults, weighted, groupBy, bandOf, bandSlices, loadAssessments, mergeAssessments, mean, BANDS, BAND_LABEL, fmt } from "@/lib/analytics";
 import ScoreBar from "@/components/ScoreBar";
 import { BarChart, PieChart } from "@/components/charts";
 
@@ -26,6 +26,11 @@ export default async function SubjectPage({ params, searchParams }) {
   const sort = SORTS[sp?.sort] ? sp.sort : "high";
 
   const rows = await loadResults(year.id, undefined, subjectId);
+  const assessments = mergeAssessments(await loadAssessments(year.id, { subjectId }));
+  const topics = [...groupBy(assessments.filter((a) => a.topic), (a) => a.topic)]
+    .map(([topic, items]) => ({ topic, avg: mean(items.flatMap((a) => a.results.map((r) => r.p))), count: items.length }))
+    .filter((t) => t.avg != null)
+    .sort((a, b) => a.avg - b.avg);
   const students = rows.length
     ? await db.student.findMany({
         where: { id: { in: [...new Set(rows.map((r) => r.studentId))] } },
@@ -164,6 +169,49 @@ export default async function SubjectPage({ params, searchParams }) {
               height={180}
             />
           </section>
+
+          <section className="card">
+            <h2>Quizzes and assessments</h2>
+            <div className="table-wrap flat">
+              <table>
+                <thead>
+                  <tr><th>Term</th><th>Name</th><th>Topic</th><th>Out of</th><th>Students</th><th>Average</th><th>Highest</th><th>Lowest</th></tr>
+                </thead>
+                <tbody>
+                  {assessments.map((a) => (
+                    <tr key={a.key}>
+                      <td>T{a.term}</td>
+                      <td>{a.title}</td>
+                      <td>{a.topic || <span className="muted">—</span>}</td>
+                      <td>{a.maxVaries ? "varies" : a.max}</td>
+                      <td>{a.students}</td>
+                      <td>
+                        <div className="score-cell">
+                          <ScoreBar value={a.avg} label={a.title} />
+                          <strong>{fmt(a.avg)}</strong>
+                        </div>
+                      </td>
+                      <td>{fmt(a.high)}</td>
+                      <td>{fmt(a.low)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          {topics.length > 0 && (
+            <section className="card">
+              <h2>Average by topic</h2>
+              <p className="muted small">Lowest first on the left, so the weakest topics are easy to spot.</p>
+              <BarChart
+                label="Average score by topic"
+                categories={topics.map((t) => t.topic)}
+                series={[{ name: "Average", classes: topics.map((t) => bandOf(t.avg)), values: topics.map((t) => t.avg) }]}
+                height={180}
+              />
+            </section>
+          )}
 
           <section className="card">
             <h2>Every student</h2>

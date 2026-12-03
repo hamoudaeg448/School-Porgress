@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
-import { loadResults, weighted, groupBy, bandOf, judge, BANDS, BAND_LABEL, fmt } from "@/lib/analytics";
+import { loadResults, weighted, groupBy, bandOf, judge, loadAssessments, mean, BANDS, BAND_LABEL, fmt } from "@/lib/analytics";
 import ScoreBar from "@/components/ScoreBar";
 import { BarChart, PieChart } from "@/components/charts";
 
@@ -47,6 +47,20 @@ export default async function StudentProfile({ params }) {
   const band = bandOf(overall);
   const strengths = subjects.filter((s) => s.strengths.length).sort((a, b) => b.avg - a.avg);
   const weaknesses = subjects.filter((s) => s.weaknesses.length).sort((a, b) => a.avg - b.avg);
+
+  const classAssessments = await loadAssessments(student.classGroup.yearId, { classGroupId: student.classGroupId });
+  const quizRows = classAssessments
+    .map((a) => {
+      const my = a.results.find((r) => r.studentId === student.id);
+      return my ? { ...a, my, classAvg: mean(a.results.map((r) => r.p)) } : null;
+    })
+    .filter(Boolean)
+    .sort((x, y) => x.subject.localeCompare(y.subject) || x.date - y.date);
+  const topicBars = [...groupBy(quizRows.filter((q) => q.topic), (q) => q.topic)].map(([topic, items]) => ({
+    topic,
+    mine: mean(items.map((q) => q.my.p)),
+    cls: mean(items.flatMap((q) => q.results.map((r) => r.p))),
+  }));
 
   // Gap to the "strong" target, by subject: where the most points can be gained.
   const gapSlices = subjects
@@ -174,6 +188,48 @@ export default async function StudentProfile({ params }) {
               </table>
             </div>
           </section>
+
+          {quizRows.length > 0 && (
+            <section className="card">
+              <h2>Quizzes and assessments</h2>
+              <div className="table-wrap flat">
+                <table>
+                  <thead>
+                    <tr><th>Subject</th><th>Name</th><th>Topic</th><th>Term</th><th>Score</th><th>Percent</th><th>Class average</th></tr>
+                  </thead>
+                  <tbody>
+                    {quizRows.map((q) => (
+                      <tr key={q.id}>
+                        <td>{q.subject}</td>
+                        <td>{q.title}</td>
+                        <td>{q.topic || <span className="muted">—</span>}</td>
+                        <td>T{q.term}</td>
+                        <td>{q.my.score}/{q.max}</td>
+                        <td>{fmt(q.my.p)}</td>
+                        <td>{fmt(q.classAvg)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
+
+          {topicBars.length > 0 && (
+            <section className="card">
+              <h2>By topic</h2>
+              <p className="muted small">Where this student is below the class on a topic is an area to improve.</p>
+              <BarChart
+                label="Student and class average by topic"
+                categories={topicBars.map((t) => t.topic)}
+                series={[
+                  { name: "This student", cls: "accent", values: topicBars.map((t) => t.mine) },
+                  { name: "Class average", cls: "muted", values: topicBars.map((t) => t.cls) },
+                ]}
+                height={180}
+              />
+            </section>
+          )}
         </>
       )}
     </>
