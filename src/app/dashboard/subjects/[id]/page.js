@@ -5,6 +5,7 @@ import { getCurrentYear } from "@/lib/year";
 import { loadResults, weighted, groupBy, bandOf, bandSlices, loadAssessments, mergeAssessments, mean, BANDS, BAND_LABEL, fmt } from "@/lib/analytics";
 import ScoreBar from "@/components/ScoreBar";
 import { BarChart, PieChart } from "@/components/charts";
+import { predict, outlookOf, MIN_RESULTS } from "@/lib/prediction";
 
 export const dynamic = "force-dynamic";
 
@@ -38,6 +39,16 @@ export default async function SubjectPage({ params, searchParams }) {
       })
     : [];
   const studentById = new Map(students.map((s) => [s.id, s]));
+
+  const passMark = Number(subject.passMark ?? 50);
+  const outlooks = students
+    .map((st) => {
+      const ps = assessments.map((a) => a.results.find((r) => r.studentId === st.id)?.p).filter((v) => v != null);
+      return { student: st, ...predict(ps, passMark) };
+    })
+    .filter((o) => o.enough);
+  const expectedPassRate = mean(outlooks.map((o) => o.chance * 100));
+  const needHelp = outlooks.filter((o) => o.chance < 0.75).sort((a, b) => a.chance - b.chance).slice(0, 10);
 
   // One entry per student.
   let perStudent = [...groupBy(rows, (x) => x.studentId)]
@@ -212,6 +223,50 @@ export default async function SubjectPage({ params, searchParams }) {
               />
             </section>
           )}
+
+          <section className="card">
+            <h2>Outlook for passing</h2>
+            <p className="muted small">
+              Pass mark {passMark}%. A rough estimate from each student&apos;s results so far, not a forecast.
+              A student needs at least {MIN_RESULTS} results to be included.
+            </p>
+            {outlooks.length === 0 ? (
+              <p className="muted">Not enough results yet. Import more quizzes or assessments for this subject.</p>
+            ) : (
+              <>
+                <p>
+                  {outlooks.length} of {students.length} students have enough results. Expected pass rate:{" "}
+                  <strong>{fmt(expectedPassRate)}</strong>
+                </p>
+                {needHelp.length === 0 ? (
+                  <p className="muted">Every student with enough results has a 75% or better chance of passing.</p>
+                ) : (
+                  <div className="table-wrap flat">
+                    <table>
+                      <thead>
+                        <tr><th>Student</th><th>Class</th><th>Results</th><th>Expected next</th><th>Chance to pass</th><th>Outlook</th></tr>
+                      </thead>
+                      <tbody>
+                        {needHelp.map((o) => {
+                          const ol = outlookOf(o.chance);
+                          return (
+                            <tr key={o.student.id}>
+                              <td><Link href={`/dashboard/students/${o.student.id}`}>{o.student.fullName}</Link></td>
+                              <td>{o.student.classGroup.name}</td>
+                              <td>{o.n}</td>
+                              <td>{fmt(o.expected)}</td>
+                              <td>{fmt(o.chance * 100)}</td>
+                              <td><span className={`chip ${ol.cls}`}>{ol.label}</span></td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </>
+            )}
+          </section>
 
           <section className="card">
             <h2>Every student</h2>

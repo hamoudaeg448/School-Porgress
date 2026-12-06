@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
-import { loadResults, weighted, groupBy, bandOf, judge, loadAssessments, mean, BANDS, BAND_LABEL, fmt } from "@/lib/analytics";
+import { loadResults, weighted, groupBy, bandOf, judge, loadAssessments, isReportResult, mean, BANDS, BAND_LABEL, fmt } from "@/lib/analytics";
 import ScoreBar from "@/components/ScoreBar";
-import { BarChart, PieChart } from "@/components/charts";
+import { BarChart, PieChart, CandleChart } from "@/components/charts";
+import { predict, outlookOf, MIN_RESULTS } from "@/lib/prediction";
 
 export const dynamic = "force-dynamic";
 
@@ -61,6 +62,26 @@ export default async function StudentProfile({ params }) {
     mine: mean(items.map((q) => q.my.p)),
     cls: mean(items.flatMap((q) => q.results.map((r) => r.p))),
   }));
+
+  const subjectInfo = new Map(classAssessments.map((a) => [a.subjectId, { name: a.subject, passMark: a.passMark }]));
+  const bySubject = [...groupBy(quizRows, (q) => q.subjectId)];
+  const outlookRows = bySubject
+    .map(([sid, items]) => ({ ...subjectInfo.get(sid), ...predict(items.map((q) => q.my.p), subjectInfo.get(sid).passMark) }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+  const outlookEnough = outlookRows.filter((o) => o.enough);
+  // In-term work only (the report card's term summary is left out). quizRows are in date order,
+  // so the first and last result of each term are the open and close.
+  const candleSets = [...groupBy(quizRows.filter((q) => !isReportResult(q)), (q) => q.subjectId)]
+    .map(([sid, items]) => ({
+      name: subjectInfo.get(sid).name,
+      candles: [...groupBy(items, (q) => q.term)]
+        .sort((a, b) => a[0] - b[0])
+        .map(([t, its]) => {
+          const ps = its.map((q) => q.my.p);
+          return { label: `Term ${t}`, open: ps[0], close: ps[ps.length - 1], high: Math.max(...ps), low: Math.min(...ps), count: ps.length };
+        }),
+    }))
+    .filter((s) => s.candles.some((c) => c.count >= 2));
 
   // Gap to the "strong" target, by subject: where the most points can be gained.
   const gapSlices = subjects
@@ -188,6 +209,60 @@ export default async function StudentProfile({ params }) {
               </table>
             </div>
           </section>
+
+          {outlookRows.length > 0 && (
+            <section className="card">
+              <h2>Outlook by subject</h2>
+              <p className="muted small">
+                A rough estimate from this student&apos;s results so far, not a forecast. At least {MIN_RESULTS} results are needed in a subject.
+              </p>
+              {outlookEnough.length > 0 && (
+                <BarChart
+                  label="Chance of passing the next assessment by subject"
+                  categories={outlookEnough.map((o) => o.name)}
+                  series={[{ name: "Chance to pass", classes: outlookEnough.map((o) => outlookOf(o.chance).cls), values: outlookEnough.map((o) => o.chance * 100) }]}
+                  height={160}
+                />
+              )}
+              <div className="table-wrap flat">
+                <table>
+                  <thead>
+                    <tr><th>Subject</th><th>Pass mark</th><th>Results</th><th>Expected next</th><th>Likely range</th><th>Chance to pass</th><th>Chance not to pass</th><th>Outlook</th></tr>
+                  </thead>
+                  <tbody>
+                    {outlookRows.map((o) => {
+                      const ol = o.enough ? outlookOf(o.chance) : null;
+                      return (
+                        <tr key={o.name}>
+                          <td>{o.name}</td>
+                          <td>{o.passMark}%</td>
+                          <td>{o.n}</td>
+                          {o.enough ? (
+                            <>
+                              <td>{fmt(o.expected)}</td>
+                              <td>{fmt(o.low)} to {fmt(o.high)}</td>
+                              <td>{fmt(o.chance * 100)}</td>
+                              <td>{fmt((1 - o.chance) * 100)}</td>
+                              <td><span className={`chip ${ol.cls}`}>{ol.label}</span></td>
+                            </>
+                          ) : (
+                            <td colSpan={5} className="muted">Not enough results yet</td>
+                          )}
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
+
+          {candleSets.map((c) => (
+            <section className="card" key={c.name}>
+              <h2>{c.name}: score range by term</h2>
+              <CandleChart label={`${c.name} score range by term`} candles={c.candles} />
+            </section>
+          ))}
 
           {quizRows.length > 0 && (
             <section className="card">

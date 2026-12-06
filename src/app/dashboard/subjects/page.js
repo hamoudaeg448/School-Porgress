@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { getCurrentYear } from "@/lib/year";
 import { loadResults, weighted, groupBy, bandOf, fmt } from "@/lib/analytics";
 import ScoreBar from "@/components/ScoreBar";
+import SubjectEditForm from "./SubjectEditForm";
 
 export const dynamic = "force-dynamic";
 
@@ -39,7 +40,7 @@ export default async function SubjectsPage() {
         <div className="table-wrap">
           <table>
             <thead>
-              <tr><th>Subject</th><th>Average</th><th>Students</th><th>Needing support</th></tr>
+              <tr><th>Subject</th><th>Average</th><th>Students</th><th>Needing support</th><th>Pass mark</th><th></th></tr>
             </thead>
             <tbody>
               {list.map((s) => (
@@ -57,6 +58,8 @@ export default async function SubjectsPage() {
                   </td>
                   <td>{s.students || "—"}</td>
                   <td>{s.students ? `${s.support} of ${s.students}` : "—"}</td>
+                  <td>{Number(s.passMark)}%</td>
+                  <td><SubjectEditForm subject={{ id: s.id, name: s.name, passMark: Number(s.passMark) }} /></td>
                 </tr>
               ))}
             </tbody>

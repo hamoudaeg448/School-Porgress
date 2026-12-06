@@ -104,3 +104,51 @@ export function PieChart({ slices, label, unit = "" }) {
     </figure>
   );
 }
+
+// One candle per period: body from the first to the last result, thin line from lowest to highest.
+export function CandleChart({ candles, label, height = 200 }) {
+  const left = 34, right = 8, top = 14, bottom = 30;
+  const W = Math.max(360, candles.length * 90 + left + right);
+  const H = top + height + bottom;
+  const groupW = (W - left - right) / candles.length;
+  const y = (v) => top + height - (Math.max(0, Math.min(100, v)) / 100) * height;
+  const pct = (n) => `${Math.round(n)}%`;
+
+  return (
+    <figure className="chart">
+      <svg viewBox={`0 0 ${W} ${H}`} className="chart-svg" role="img" aria-label={label}>
+        <title>{label}</title>
+        {[0, 25, 50, 75, 100].map((t) => (
+          <g key={t}>
+            <line className="grid" x1={left} x2={W - right} y1={y(t)} y2={y(t)} />
+            <text x={left - 6} y={y(t) + 4} textAnchor="end">{t}</text>
+          </g>
+        ))}
+        {candles.map((c, i) => {
+          const cx = left + i * groupW + groupW / 2;
+          const bodyTop = y(Math.max(c.open, c.close));
+          const bodyH = Math.max(2, y(Math.min(c.open, c.close)) - bodyTop);
+          return (
+            <g key={c.label}>
+              <line className="wick" x1={cx} x2={cx} y1={y(c.high)} y2={y(c.low)} />
+              <rect className={c.close >= c.open ? "f-strong" : "f-support"} x={cx - 13} y={bodyTop} width="26" height={bodyH} rx="2">
+                <title>{`${c.label}: started ${pct(c.open)}, ended ${pct(c.close)}, range ${pct(c.low)} to ${pct(c.high)}`}</title>
+              </rect>
+              <text x={cx} y={top + height + 17} textAnchor="middle">{c.label}</text>
+            </g>
+          );
+        })}
+      </svg>
+      <ul className="legend">
+        {candles.map((c) => (
+          <li key={c.label}>
+            <strong>{c.label}</strong>: started {pct(c.open)}, ended {pct(c.close)}
+            {c.count > 1 && (c.close > c.open ? " (up)" : c.close < c.open ? " (down)" : " (level)")}, range {pct(c.low)} to {pct(c.high)}{" "}
+            <span className="muted">({c.count} result{c.count === 1 ? "" : "s"})</span>
+          </li>
+        ))}
+      </ul>
+      <p className="muted small">The wide block runs from the first result of the term to the last. The thin line shows the highest and lowest result.</p>
+    </figure>
+  );
+}

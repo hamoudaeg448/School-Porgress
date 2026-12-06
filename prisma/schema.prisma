@@ -81,6 +81,7 @@ model Subject {
   id          Int                 @id @default(autoincrement())
   name        String              @unique
   code        String?             @unique
+  passMark    Decimal             @default(50) @db.Decimal(5, 2) // percent needed to pass
   assignments TeacherAssignment[]
   assessments Assessment[]
 }

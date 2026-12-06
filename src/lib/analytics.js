@@ -97,7 +97,7 @@ export async function loadAssessments(yearId, { classGroupId, subjectId } = {}) 
     select: {
       id: true, title: true, topic: true, type: true, date: true, maxScore: true,
       subjectId: true, classGroupId: true,
-      subject: { select: { name: true } },
+      subject: { select: { name: true, passMark: true } },
       term: { select: { number: true } },
       results: { select: { studentId: true, score: true } },
     },
@@ -107,7 +107,7 @@ export async function loadAssessments(yearId, { classGroupId, subjectId } = {}) 
     const max = Number(a.maxScore);
     return {
       id: a.id, title: a.title, topic: a.topic || "", type: a.type, date: a.date, max,
-      subjectId: a.subjectId, subject: a.subject.name, classGroupId: a.classGroupId, term: a.term.number,
+      subjectId: a.subjectId, subject: a.subject.name, passMark: Number(a.subject.passMark), classGroupId: a.classGroupId, term: a.term.number,
       results: a.results.map((r) => ({ studentId: r.studentId, score: Number(r.score), p: (Number(r.score) / max) * 100 })),
     };
   });
