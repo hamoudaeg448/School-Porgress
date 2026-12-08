@@ -69,14 +69,14 @@ export async function importStudents(_prev, formData) {
   if (fresh.length === 0) return { error: "There is nothing new to import." };
 
   try {
-    await db.$transaction([
-      db.student.createMany({
-        data: fresh.map((r) => ({ studentCode: r.code, fullName: r.name, classGroupId: classId })),
-      }),
-      db.importBatch.create({
+    await db.$transaction(async (tx) => {
+      const batch = await tx.importBatch.create({
         data: { userId: Number(session.uid), fileName, status: "COMPLETED", rowCount: fresh.length },
-      }),
-    ]);
+      });
+      await tx.student.createMany({
+        data: fresh.map((r) => ({ studentCode: r.code, fullName: r.name, classGroupId: classId, importBatchId: batch.id })),
+      });
+    });
   } catch (e) {
     if (e.code === "P2002") return { error: "Some student numbers were just added elsewhere. Upload the file again." };
     throw e;

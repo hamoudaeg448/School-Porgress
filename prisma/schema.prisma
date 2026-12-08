@@ -73,6 +73,8 @@ model Student {
   classGroupId Int
   classGroup   ClassGroup @relation(fields: [classGroupId], references: [id])
   results      Result[]
+  importBatchId Int?
+  importBatch   ImportBatch? @relation(fields: [importBatchId], references: [id], onDelete: SetNull)
 
   @@unique([classGroupId, studentCode])
 }
@@ -138,4 +140,5 @@ model ImportBatch {
   rowCount  Int      @default(0)
   createdAt DateTime @default(now())
   results   Result[]
+  students  Student[]
 }

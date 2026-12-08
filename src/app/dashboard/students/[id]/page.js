@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { loadResults, weighted, groupBy, bandOf, judge, loadAssessments, isReportResult, mean, BANDS, BAND_LABEL, fmt } from "@/lib/analytics";
 import ScoreBar from "@/components/ScoreBar";
+import { EditStudentForm, DeleteStudentForm } from "../forms";
 import { BarChart, PieChart, CandleChart } from "@/components/charts";
 import { predict, outlookOf, MIN_RESULTS } from "@/lib/prediction";
 
@@ -18,6 +19,12 @@ export default async function StudentProfile({ params }) {
   const student = await db.student.findUnique({ where: { id: sid }, include: { classGroup: true } });
   if (!student) notFound();
 
+  const markCount = await db.result.count({ where: { studentId: student.id } });
+  const yearClasses = await db.classGroup.findMany({
+    where: { yearId: student.classGroup.yearId },
+    orderBy: [{ gradeLevel: "asc" }, { name: "asc" }],
+    select: { id: true, name: true },
+  });
   const classmates = await db.student.findMany({
     where: { classGroupId: student.classGroupId },
     select: { id: true },
@@ -307,6 +314,16 @@ export default async function StudentProfile({ params }) {
           )}
         </>
       )}
+
+      <section className="card">
+        <h2>Manage student</h2>
+        <EditStudentForm
+          student={{ id: student.id, studentCode: student.studentCode, fullName: student.fullName, classGroupId: student.classGroupId }}
+          classes={yearClasses}
+          hasMarks={markCount > 0}
+        />
+        <DeleteStudentForm student={{ id: student.id, fullName: student.fullName }} marks={markCount} />
+      </section>
     </>
   );
 }

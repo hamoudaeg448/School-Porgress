@@ -2,6 +2,7 @@ import Link from "next/link";
 import { db } from "@/lib/db";
 import { getCurrentYear } from "@/lib/year";
 import { loadResults, weighted, groupBy, bandOf, BAND_LABEL, fmt } from "@/lib/analytics";
+import { AddStudentForm } from "./forms";
 
 export const dynamic = "force-dynamic";
 
@@ -36,6 +37,8 @@ export default async function StudentsPage({ searchParams }) {
     <>
       <h1>Students</h1>
       <p className="muted">{students.length} shown · academic year {year.name}</p>
+
+      <AddStudentForm classes={classes} />
 
       <form className="inline-form filters" method="get">
         <label>
