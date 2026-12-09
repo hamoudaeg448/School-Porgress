@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useRef } from "react";
-import { addStudent, updateStudent, deleteStudent } from "./actions";
+import { addStudent, updateStudent, deleteStudent, removeStudents } from "./actions";
 
 function ClassSelect({ classes, value, disabled }) {
   return (
@@ -68,6 +68,36 @@ export function DeleteStudentForm({ student, marks }) {
         <button className="danger" type="submit" disabled={pending}>{pending ? "Deleting…" : "Delete student"}</button>
         {state?.error && <p className="error" role="alert">{state.error}</p>}
       </form>
+    </details>
+  );
+}
+
+export function BulkRemoveForm({ classes }) {
+  const [state, action, pending] = useActionState(removeStudents, null);
+  const total = classes.reduce((n, c) => n + c.count, 0);
+  return (
+    <details className="card">
+      <summary>Remove students in bulk…</summary>
+      {state?.ok ? (
+        <p role="status">Removed {state.students} student{state.students === 1 ? "" : "s"} and {state.results} mark{state.results === 1 ? "" : "s"}.</p>
+      ) : (
+        <form action={action} className="stack-form">
+          <p className="small">
+            This permanently deletes the chosen students and all of their marks. Quizzes left without marks are removed too. It cannot be undone, so export a backup first.
+          </p>
+          <label>
+            Which students?
+            <select name="scope" required defaultValue="">
+              <option value="" disabled>Select</option>
+              <option value="all">All students ({total})</option>
+              {classes.map((c) => <option key={c.id} value={c.id}>Class {c.name} ({c.count})</option>)}
+            </select>
+          </label>
+          <label>Type DELETE to confirm<input name="phrase" autoComplete="off" required /></label>
+          <button className="danger" type="submit" disabled={pending}>{pending ? "Removing…" : "Remove the students"}</button>
+          {state?.error && <p className="error" role="alert">{state.error}</p>}
+        </form>
+      )}
     </details>
   );
 }

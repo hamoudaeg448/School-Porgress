@@ -1,6 +1,6 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth";
+import NavBar from "@/components/NavBar";
 import { logout } from "../actions";
 
 export default async function DashboardLayout({ children }) {
@@ -9,23 +9,7 @@ export default async function DashboardLayout({ children }) {
 
   return (
     <>
-      <header className="topbar">
-        <nav className="nav">
-          <strong>School Progress</strong>
-          <Link href="/dashboard">Overview</Link>
-          <Link href="/dashboard/students">Students</Link>
-          <Link href="/dashboard/subjects">Subjects</Link>
-          <Link href="/dashboard/classes">Classes</Link>
-          <Link href="/dashboard/import/students">Import students</Link>
-          <Link href="/dashboard/import/scores">Import scores</Link>
-          <Link href="/dashboard/import/gradebook">Import quizzes</Link>
-          <Link href="/dashboard/imports">History</Link>
-        </nav>
-        <form action={logout}>
-          <Link href="/dashboard/account">{session.name}</Link>
-          <button className="ghost" type="submit">Sign out</button>
-        </form>
-      </header>
+      <NavBar name={session.name} logout={logout} />
       <main className="page">{children}</main>
     </>
   );

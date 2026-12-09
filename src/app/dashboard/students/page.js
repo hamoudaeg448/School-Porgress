@@ -2,7 +2,7 @@ import Link from "next/link";
 import { db } from "@/lib/db";
 import { getCurrentYear } from "@/lib/year";
 import { loadResults, weighted, groupBy, bandOf, BAND_LABEL, fmt } from "@/lib/analytics";
-import { AddStudentForm } from "./forms";
+import { AddStudentForm, BulkRemoveForm } from "./forms";
 
 export const dynamic = "force-dynamic";
 
@@ -17,6 +17,7 @@ export default async function StudentsPage({ searchParams }) {
   const classes = await db.classGroup.findMany({
     where: { yearId: year.id },
     orderBy: [{ gradeLevel: "asc" }, { name: "asc" }],
+    include: { _count: { select: { students: true } } },
   });
 
   const students = await db.student.findMany({
@@ -105,6 +106,8 @@ export default async function StudentsPage({ searchParams }) {
           </table>
         </div>
       )}
+
+      <BulkRemoveForm classes={classes.map((c) => ({ id: c.id, name: c.name, count: c._count.students }))} />
     </>
   );
 }

@@ -35,10 +35,10 @@ export function BarChart({ categories, series, max = 100, height = 220, label })
                 const x = gx + si * barW;
                 return (
                   <g key={si}>
-                    <rect className={`f-${cls}`} x={x} y={y(v)} width={barW - 2} height={top + height - y(v)} rx="2">
+                    <rect className={`bar f-${cls}`} style={{ "--i": ci * series.length + si }} x={x} y={y(v)} width={barW - 2} height={top + height - y(v)} rx="2">
                       <title>{`${s.name}: ${Math.round(v * 10) / 10}`}</title>
                     </rect>
-                    <text className="val" x={x + (barW - 2) / 2} y={y(v) - 4} textAnchor="middle">{Math.round(v)}</text>
+                    <text className="val" style={{ "--i": ci * series.length + si }} x={x + (barW - 2) / 2} y={y(v) - 4} textAnchor="middle">{Math.round(v)}</text>
                   </g>
                 );
               })}
@@ -62,7 +62,7 @@ export function BarChart({ categories, series, max = 100, height = 220, label })
 }
 
 // slices: [{ label, value, cls }]. unit is appended to the numbers in the legend.
-export function PieChart({ slices, label, unit = "" }) {
+export function PieChart({ slices, label, unit = "", hidePercent = false }) {
   const data = slices.filter((s) => s.value > 0);
   const total = data.reduce((n, s) => n + s.value, 0);
   const C = 80, R = 72;
@@ -76,16 +76,16 @@ export function PieChart({ slices, label, unit = "" }) {
         {total === 0 ? (
           <circle cx={C} cy={C} r={R} className="f-empty" />
         ) : data.length === 1 ? (
-          <circle cx={C} cy={C} r={R} className={`f-${data[0].cls}`} />
+          <circle cx={C} cy={C} r={R} className={`slice f-${data[0].cls}`} />
         ) : (
-          data.map((s) => {
+          data.map((s, i) => {
             const next = angle + (s.value / total) * 2 * Math.PI;
             const [x1, y1] = at(angle);
             const [x2, y2] = at(next);
             const d = `M ${C} ${C} L ${x1} ${y1} A ${R} ${R} 0 ${next - angle > Math.PI ? 1 : 0} 1 ${x2} ${y2} Z`;
             angle = next;
             return (
-              <path key={s.label} d={d} className={`f-${s.cls}`}>
+              <path key={s.label} d={d} className={`slice f-${s.cls}`} style={{ "--i": i }}>
                 <title>{`${s.label}: ${Math.round(s.value)}${unit}`}</title>
               </path>
             );
@@ -97,7 +97,7 @@ export function PieChart({ slices, label, unit = "" }) {
           <li key={s.label}>
             <i className={`swatch f-${s.cls}`} /> {s.label}{" "}
             <strong>{Math.round(s.value)}{unit}</strong>{" "}
-            <span className="muted">{total ? Math.round((s.value / total) * 100) : 0}%</span>
+            {!hidePercent && <span className="muted">{total ? Math.round((s.value / total) * 100) : 0}%</span>}
           </li>
         ))}
       </ul>
@@ -131,7 +131,7 @@ export function CandleChart({ candles, label, height = 200 }) {
           return (
             <g key={c.label}>
               <line className="wick" x1={cx} x2={cx} y1={y(c.high)} y2={y(c.low)} />
-              <rect className={c.close >= c.open ? "f-strong" : "f-support"} x={cx - 13} y={bodyTop} width="26" height={bodyH} rx="2">
+              <rect className={`candle-body ${c.close >= c.open ? "f-strong" : "f-support"}`} x={cx - 13} y={bodyTop} width="26" height={bodyH} rx="2">
                 <title>{`${c.label}: started ${pct(c.open)}, ended ${pct(c.close)}, range ${pct(c.low)} to ${pct(c.high)}`}</title>
               </rect>
               <text x={cx} y={top + height + 17} textAnchor="middle">{c.label}</text>
@@ -149,6 +149,49 @@ export function CandleChart({ candles, label, height = 200 }) {
         ))}
       </ul>
       <p className="muted small">The wide block runs from the first result of the term to the last. The thin line shows the highest and lowest result.</p>
+    </figure>
+  );
+}
+
+// Expected result and likely range for each item, with the pass mark as a line.
+// items: [{ label, low, high, expected, pass, cls }]
+export function RangeChart({ items, label }) {
+  const left = 120, right = 18, top = 8, rowH = 36, bottom = 26, W = 560;
+  const H = top + items.length * rowH + bottom;
+  const x = (v) => left + (Math.max(0, Math.min(100, v)) / 100) * (W - left - right);
+  const pct = (n) => `${Math.round(n)}%`;
+
+  return (
+    <figure className="chart">
+      <svg viewBox={`0 0 ${W} ${H}`} className="chart-svg" role="img" aria-label={label}>
+        <title>{label}</title>
+        {[0, 25, 50, 75, 100].map((t) => (
+          <g key={t}>
+            <line className="grid" x1={x(t)} x2={x(t)} y1={top} y2={top + items.length * rowH} />
+            <text x={x(t)} y={H - 8} textAnchor="middle">{t}</text>
+          </g>
+        ))}
+        {items.map((it, i) => {
+          const cy = top + i * rowH + rowH / 2;
+          return (
+            <g key={it.label}>
+              <text x={left - 10} y={cy + 4} textAnchor="end"><title>{it.label}</title>{shorten(it.label, 16)}</text>
+              <rect className={`range-band f-${it.cls}`} style={{ "--i": i }} x={x(it.low)} y={cy - 6} width={Math.max(2, x(it.high) - x(it.low))} height="12" rx="6">
+                <title>{`Likely range ${pct(it.low)} to ${pct(it.high)}`}</title>
+              </rect>
+              <line className="pass-line" x1={x(it.pass)} x2={x(it.pass)} y1={cy - 13} y2={cy + 13}>
+                <title>{`Pass mark ${pct(it.pass)}`}</title>
+              </line>
+              <circle className={`range-dot f-${it.cls}`} style={{ "--i": i }} cx={x(it.expected)} cy={cy} r="6">
+                <title>{`Expected next result ${pct(it.expected)}`}</title>
+              </circle>
+            </g>
+          );
+        })}
+      </svg>
+      <figcaption className="muted small">
+        Dot: expected next result. Soft bar: likely range. Dashed line: pass mark. The part of the bar to the right of the line is the chance of passing.
+      </figcaption>
     </figure>
   );
 }

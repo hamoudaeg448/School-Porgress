@@ -48,6 +48,11 @@ export default async function SubjectPage({ params, searchParams }) {
     })
     .filter((o) => o.enough);
   const expectedPassRate = mean(outlooks.map((o) => o.chance * 100));
+  const outlookSlices = [
+    { cls: "strong", label: "Likely to pass" },
+    { cls: "ontrack", label: "Uncertain" },
+    { cls: "support", label: "Needs attention" },
+  ].map((o) => ({ ...o, value: outlooks.filter((x) => outlookOf(x.chance).cls === o.cls).length }));
   const needHelp = outlooks.filter((o) => o.chance < 0.75).sort((a, b) => a.chance - b.chance).slice(0, 10);
 
   // One entry per student.
@@ -238,6 +243,7 @@ export default async function SubjectPage({ params, searchParams }) {
                   {outlooks.length} of {students.length} students have enough results. Expected pass rate:{" "}
                   <strong>{fmt(expectedPassRate)}</strong>
                 </p>
+                <PieChart label="Students by outlook for passing" slices={outlookSlices} />
                 {needHelp.length === 0 ? (
                   <p className="muted">Every student with enough results has a 75% or better chance of passing.</p>
                 ) : (

@@ -92,3 +92,27 @@ export async function saveNumbers(_prev, formData) {
   revalidatePath("/dashboard", "layout");
   return { ok: true, changed: updates.length, at: Date.now() };
 }
+
+// Remove every student, or every student of one class, together with their marks.
+export async function removeStudents(_prev, formData) {
+  await requireAdmin();
+  const scope = String(formData.get("scope") || "");
+  if (formData.get("phrase") !== "DELETE") return { error: "Type DELETE in capital letters to confirm." };
+
+  let studentWhere = {};
+  let resultWhere = {};
+  if (scope !== "all") {
+    const id = Number(scope);
+    if (!Number.isInteger(id) || id <= 0) return { error: "Choose which students to remove." };
+    studentWhere = { classGroupId: id };
+    resultWhere = { student: { classGroupId: id } };
+  }
+  const [results, students] = await db.$transaction([
+    db.result.deleteMany({ where: resultWhere }),
+    db.student.deleteMany({ where: studentWhere }),
+  ]);
+  // Quizzes left without any marks are removed as well.
+  await db.assessment.deleteMany({ where: { results: { none: {} } } });
+  revalidatePath("/dashboard", "layout");
+  return { ok: true, students: students.count, results: results.count, at: Date.now() };
+}
