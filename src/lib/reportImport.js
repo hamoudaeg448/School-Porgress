@@ -1,6 +1,7 @@
 import { db } from "./db";
 import { getCurrentYear } from "./year";
 import { nameKey, similarity } from "./reportCards";
+import { normalizeNo } from "./studentSheet";
 
 const ALIAS = { math: "Mathematics", maths: "Mathematics", mathematics: "Mathematics" };
 const label = (s) => ({ id: s.id, label: `${s.fullName} (${s.classGroup.name} · ${s.studentCode})` });
@@ -39,6 +40,14 @@ export async function buildPlan({ scope, termId, cards, choices = {} }) {
     byKey.get(k).push(s);
   }
   const byId = new Map(students.map((s) => [s.id, s]));
+  // A card that carries a student number is matched by that number (the name only settles a number shared by classes).
+  const idMatch = (c) => {
+    if (!c.code) return null;
+    const hits = students.filter((s) => s.studentCode === normalizeNo(c.code));
+    if (hits.length === 1) return hits[0];
+    const named = hits.filter((s) => nameKey(s.fullName) === nameKey(c.name));
+    return named.length === 1 ? named[0] : null;
+  };
   const subjectByName = new Map(subjects.map((s) => [s.name.toLowerCase(), s]));
   const assessmentFor = new Map(assessments.map((a) => [`${a.classGroupId}:${a.subjectId}`, a]));
   const fullSeen = new Map();
@@ -57,6 +66,9 @@ export async function buildPlan({ scope, termId, cards, choices = {} }) {
     if (picked) {
       student = picked;
       card.status = "manual";
+    } else if (idMatch(c)) {
+      student = idMatch(c);
+      card.status = "matched";
     } else {
       const hits = byKey.get(nameKey(c.name)) || [];
       if (hits.length === 1) {

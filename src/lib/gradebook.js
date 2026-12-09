@@ -1,11 +1,15 @@
 import { readGrid } from "./xlsxGrid";
+import { normalizeNo } from "./studentSheet";
 
-// Reads a teacher's gradebook: student names in column A, assessments across the top,
-// headers like "quiz 1/50" (maximum after the slash), merged topic cells and "retake" columns.
+// Reads a teacher's gradebook: students down the left (a student-number column, a name column, or both),
+// assessments across the top, headers like "quiz 1/50" (maximum after the slash), merged topic cells
+// and "retake" columns.
 
 const TITLE_RE = /\b(quiz|test|exam|assessment|mock|homework|assignment|midterm|final|project)\b/i;
 const RETAKE_RE = /re-?take|resit|make-?up/i;
 const SUMMARY_RE = /^(average|avg|mean|total|max|min|maximum|minimum|highest|lowest)\b/i;
+const ID_RE = /^(no\.?|id|number|#|code|(student|std|pupil|seat)\s*(no\.?|id|number|code))$/i;
+const NAME_RE = /name/i;
 
 const clean = (s) => String(s ?? "").replace(/\s+/g, " ").trim();
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -28,20 +32,45 @@ export function parseGradebook(buffer) {
   const g = readGrid(buffer);
   const cell = (r, c) => (g.rows[r] ? g.rows[r][c] : undefined);
   const warnings = [];
+  const text = (r, c) => {
+    const v = cell(r, c);
+    return v === undefined ? "" : clean(v);
+  };
 
-  // First student row: text in column A and either scores beside it or no header-like text.
+  // Which columns hold the student number and the student name (looked for in the top rows).
+  let idCol = null;
+  let nameCol = null;
+  for (let r = 0; r < Math.min(g.rows.length, 12); r++) {
+    for (let c = 0; c <= Math.min(3, g.maxCol); c++) {
+      const t = typeof cell(r, c) === "string" ? clean(cell(r, c)) : "";
+      if (!t) continue;
+      if (idCol === null && ID_RE.test(t)) idCol = c;
+      else if (nameCol === null && !ID_RE.test(t) && NAME_RE.test(t)) nameCol = c;
+    }
+  }
+  if (idCol === null && nameCol === null) nameCol = 0;
+  const labelCols = [idCol, nameCol].filter((c) => c !== null);
+  const isLabel = (c) => labelCols.includes(c);
+
+  // A merged title across the page (school name, class, date) is never a student row.
+  const titleRow = (r) => g.merges.some((m) => m.r1 === r && m.r2 === r && m.c2 - m.c1 >= 2);
+
+  // First student row: a label (number or name) plus scores beside it, or a label with nothing else.
   let first = -1;
   for (let r = 0; r < g.rows.length && first < 0; r++) {
-    const a = cell(r, 0);
-    if (typeof a !== "string" || !a) continue;
+    if (titleRow(r)) continue;
+    const labels = labelCols.map((c) => text(r, c)).filter(Boolean);
+    if (!labels.length) continue;
     let nums = false, others = false;
-    for (let c = 1; c <= g.maxCol; c++) {
+    for (let c = 0; c <= g.maxCol; c++) {
+      if (isLabel(c)) continue;
       const v = cell(r, c);
       if (v === undefined) continue;
       others = true;
       if (numeric(v)) nums = true;
     }
-    if (nums || (!others && !/name|student/i.test(a))) first = r;
+    const headerLike = labels.some((t) => ID_RE.test(t) || NAME_RE.test(t) || /student/i.test(t));
+    if (nums || (!others && !headerLike)) first = r;
   }
   if (first < 0) throw new Error("No student rows with scores were found.");
 
@@ -49,10 +78,7 @@ export function parseGradebook(buffer) {
   const hdr = [];
   for (let r = 0; r < first; r++) {
     hdr[r] = [];
-    for (let c = 0; c <= g.maxCol; c++) {
-      const v = cell(r, c);
-      hdr[r][c] = v === undefined ? "" : clean(v);
-    }
+    for (let c = 0; c <= g.maxCol; c++) hdr[r][c] = text(r, c);
   }
   for (const m of g.merges) {
     if (m.r1 >= first) continue;
@@ -72,7 +98,8 @@ export function parseGradebook(buffer) {
   let retakeScores = 0;
   let lastSig = "";
   let lastCol = -1;
-  for (let c = 1; c <= g.maxCol; c++) {
+  for (let c = 0; c <= g.maxCol; c++) {
+    if (isLabel(c)) continue;
     const parts = [];
     for (let r = 0; r < first; r++) {
       const t = hdr[r][c];
@@ -109,16 +136,21 @@ export function parseGradebook(buffer) {
 
   const rows = [];
   for (let r = first; r < g.rows.length; r++) {
-    const a = cell(r, 0);
-    if (typeof a !== "string" || !a.trim()) continue;
-    if (SUMMARY_RE.test(a.trim())) {
-      warnings.push(`Row ${r + 1} (“${clean(a)}”) looks like a summary row and was ignored.`);
+    const name = nameCol !== null && typeof cell(r, nameCol) === "string" ? clean(cell(r, nameCol)) : "";
+    const rawCode = idCol !== null ? text(r, idCol) : "";
+    const code = rawCode ? normalizeNo(rawCode) : "";
+    if (!name && !code) continue;
+    if (SUMMARY_RE.test(name || code)) {
+      warnings.push(`Row ${r + 1} (“${name || code}”) looks like a summary row and was ignored.`);
       continue;
     }
     const values = {};
-    for (let c = 1; c <= g.maxCol; c++) if (cell(r, c) !== undefined) values[c] = cell(r, c);
-    rows.push({ line: r + 1, name: clean(a), values });
+    for (let c = 0; c <= g.maxCol; c++) if (!isLabel(c) && cell(r, c) !== undefined) values[c] = cell(r, c);
+    rows.push({ line: r + 1, name, code, values });
   }
 
-  return { sheet: g.sheet, otherSheets: g.otherSheets, columns, retakeScores, rows, warnings };
+  return {
+    sheet: g.sheet, otherSheets: g.otherSheets, columns, retakeScores, rows, warnings,
+    hasCode: idCol !== null, hasName: nameCol !== null,
+  };
 }

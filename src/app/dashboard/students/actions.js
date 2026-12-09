@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { getSession } from "@/lib/auth";
 import { normalizeNo } from "@/lib/studentSheet";
+import { planRenumber } from "@/lib/renumber";
 
 async function requireAdmin() {
   const session = await getSession();
@@ -68,4 +69,26 @@ export async function deleteStudent(_prev, formData) {
   await db.$transaction([db.result.deleteMany({ where: { studentId: id } }), db.student.delete({ where: { id } })]);
   refresh();
   redirect("/dashboard/students");
+}
+
+// Edit every student number of one class at once. Swaps (001 <-> 002) work because the changed
+// students are first parked on temporary numbers inside the same transaction.
+export async function saveNumbers(_prev, formData) {
+  await requireAdmin();
+  const classGroupId = Number(formData.get("classGroupId"));
+  const students = await db.student.findMany({ where: { classGroupId }, select: { id: true, fullName: true, studentCode: true } });
+  if (students.length === 0) return { error: "That class has no students." };
+
+  const { errors, updates } = planRenumber(
+    students.map((s) => ({ id: s.id, name: s.fullName, current: s.studentCode, input: formData.get(`code_${s.id}`) }))
+  );
+  if (errors.length) return { error: errors.slice(0, 5).join(" ") };
+  if (updates.length === 0) return { error: "No numbers were changed." };
+
+  await db.$transaction([
+    ...updates.map((u) => db.student.update({ where: { id: u.id }, data: { studentCode: `~${u.id}` } })),
+    ...updates.map((u) => db.student.update({ where: { id: u.id }, data: { studentCode: u.code } })),
+  ]);
+  revalidatePath("/dashboard", "layout");
+  return { ok: true, changed: updates.length, at: Date.now() };
 }

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { getSession } from "@/lib/auth";
 import PasswordForm from "./PasswordForm";
 
@@ -13,6 +14,11 @@ export default async function AccountPage() {
         <h2>Change password</h2>
         <p className="muted small">Use at least 10 characters. A few random words work well and are easy to remember.</p>
         <PasswordForm />
+      </section>
+      <section className="card narrow">
+        <h2>Reset data</h2>
+        <p className="muted small">Clear imported students and marks to start again. Asks for confirmation first.</p>
+        <Link href="/dashboard/reset">Open reset data</Link>
       </section>
     </>
   );

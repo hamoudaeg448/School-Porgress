@@ -23,6 +23,7 @@ export async function previewGradebook(_prev, formData) {
   const termId = Number(formData.get("termId"));
   const subjectId = Number(formData.get("subjectId"));
   const zeroIsAbsent = formData.get("zeroIsAbsent") === "on";
+  const matchBy = String(formData.get("matchBy") || "auto");
   const file = formData.get("file");
 
   if (!scope) return { error: "Choose the class or grade the file is for." };
@@ -41,17 +42,20 @@ export async function previewGradebook(_prev, formData) {
     return { error: known ? e.message : "That file could not be read. Check that it is a valid .xlsx gradebook." };
   }
   if (parsed.rows.length === 0) return { error: "No student rows were found." };
+  if (matchBy === "code" && !parsed.hasCode) return { error: "This file has no student number column. Choose to match by name instead." };
+  if (matchBy === "name" && !parsed.hasName) return { error: "This file has no name column. Choose to match by student number instead." };
+  const byCode = matchBy === "code" || (matchBy === "auto" && parsed.hasCode);
   if (parsed.rows.length > 2000) return { error: "The file has more than 2000 students." };
 
   try {
     const [{ students, matches }, term, subject] = await Promise.all([
-      matchRows(scope, parsed.rows),
+      matchRows(scope, parsed.rows, byCode),
       db.term.findUnique({ where: { id: termId } }),
       db.subject.findUnique({ where: { id: subjectId } }),
     ]);
     if (!term || !subject) return { error: "Choose a term and a subject." };
     return {
-      at: Date.now(), fileName: file.name, scope, termId, subjectId, zeroIsAbsent,
+      at: Date.now(), fileName: file.name, scope, termId, subjectId, zeroIsAbsent, byCode,
       termName: term.name, subjectName: subject.name, students, matches, ...parsed,
     };
   } catch (e) {

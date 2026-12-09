@@ -173,3 +173,31 @@ label.check { display: flex; align-items: center; flex-basis: 100%; font-size: .
 button.danger { background: var(--bad); color: var(--accent-ink); }
 details.card > summary { cursor: pointer; color: var(--accent); font-weight: 500; }
 details.card[open] > summary { margin-bottom: 1rem; }
+
+/* progress report */
+.report-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; }
+.report { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 1.5rem; margin-bottom: 1.5rem; }
+.report h1 { margin: 0; }
+.report h2 { margin: 1.25rem 0 .5rem; font-size: 1.05rem; }
+.report .school { margin: 0 0 .25rem; font-weight: 600; font-size: 1.1rem; }
+.report-meta { display: flex; flex-wrap: wrap; gap: .5rem 2rem; margin: 1rem 0; }
+.report-meta dt { color: var(--muted); font-size: .85rem; }
+.report-meta dd { margin: 0; font-weight: 600; }
+.report table { width: 100%; font-size: .9rem; }
+.report-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; }
+.report-cols ul { margin: 0; padding-left: 1.1rem; font-size: .9rem; }
+.report-sign { display: grid; grid-template-columns: 2fr 1fr; gap: 2rem; margin-top: 2rem; font-size: .9rem; }
+.report-sign .line { display: block; border-bottom: 1px solid var(--ink); height: 1.6rem; }
+fieldset.choice { border: 1px solid var(--line); border-radius: 8px; padding: .75rem 1rem; display: grid; gap: .5rem; }
+@media print {
+  :root { --paper: #fff; --surface: #fff; --ink: #000; --muted: #444; --line: #bbb; --good: #1f7a4d; --mid: #2f6fa8; --bad: #b3261e; --accent: #0e5c63; }
+  .topbar, .no-print { display: none !important; }
+  body { background: #fff; color: #000; font-size: 11pt; }
+  .page { max-width: none; padding: 0; margin: 0; }
+  .report { border: 0; padding: 0; margin: 0; break-after: page; }
+  .report:last-of-type { break-after: auto; }
+  .report table, .report tr, .report-cols, .report-sign { break-inside: avoid; }
+  .scorebar, .scorebar .fill, .scorebar .marker, .chip { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  @page { margin: 14mm; }
+}
+.report-meta > div { margin-right: 2rem; }

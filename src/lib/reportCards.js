@@ -82,12 +82,14 @@ export function readReportCards(buffer) {
       const tx = it.text;
       let m;
       if (/^academic year/i.test(tx)) {
-        card = { name: "", stage: null, term: null, heading: "", rows: [], capture: false, past: false };
+        card = { name: "", code: "", stage: null, term: null, heading: "", rows: [], capture: false, past: false };
         cards.push(card);
       } else if (!card) {
         continue;
       } else if (/^(class|name):?$/i.test(tx)) {
         card.past = true;
+      } else if (!card.capture && (m = tx.match(/^(?:student\s*)?(?:id|no\.?|number|code)\s*[:#]?\s*(\d+)$/i))) {
+        card.code = m[1];
       } else if ((m = tx.match(/^stage:?\s*(\d+)/i))) {
         card.stage = Number(m[1]);
       } else if ((m = tx.match(/^(?:term\s*(\d+)|mid[\s-]*term)\s*result/i))) {
@@ -103,7 +105,7 @@ export function readReportCards(buffer) {
       card.rows.push({ subject: subject.replace(/\s+/g, " ").trim(), full: toNum(full), mark: toNum(mark) });
     }
   }
-  return cards.map(({ name, stage, term, heading, rows }) => ({ name, stage, term, heading, rows }));
+  return cards.map(({ name, code, stage, term, heading, rows }) => ({ name, code, stage, term, heading, rows }));
 }
 
 // Anything coming back from the browser is re-cleaned before use.
@@ -112,6 +114,7 @@ export function sanitizeCards(input) {
   const num = (v) => (typeof v === "number" && Number.isFinite(v) ? v : null);
   return input.slice(0, 500).map((c) => ({
     name: String(c?.name || "").replace(/\s+/g, " ").trim().slice(0, 191),
+    code: String(c?.code || "").replace(/\D/g, "").slice(0, 20),
     stage: num(c?.stage),
     term: num(c?.term),
     heading: String(c?.heading || "").slice(0, 60),

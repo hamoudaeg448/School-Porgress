@@ -104,6 +104,7 @@ export default async function StudentProfile({ params }) {
       <p className="muted">
         ID {student.studentCode} · Grade {student.classGroup.gradeLevel} · Class {student.classGroup.name}
       </p>
+      <p><Link href={`/dashboard/students/${student.id}/report`}>Print progress report</Link></p>
 
       {subjects.length === 0 ? (
         <section className="empty">

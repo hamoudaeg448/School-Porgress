@@ -40,6 +40,23 @@ export default async function StudentsPage({ searchParams }) {
 
       <AddStudentForm classes={classes} />
 
+      {classes.length > 0 && (
+        <p className="muted small">
+          Edit student numbers:{" "}
+          {classes.map((c, i) => (
+            <span key={c.id}>{i > 0 && " · "}<Link href={`/dashboard/students/numbers?class=${c.id}`}>{c.name}</Link></span>
+          ))}
+        </p>
+      )}
+      {classes.length > 0 && (
+        <p className="muted small">
+          Print progress reports:{" "}
+          {classes.map((c, i) => (
+            <span key={c.id}>{i > 0 && " · "}<Link href={`/dashboard/students/reports?class=${c.id}`}>{c.name}</Link></span>
+          ))}
+        </p>
+      )}
+
       <form className="inline-form filters" method="get">
         <label>
           Search

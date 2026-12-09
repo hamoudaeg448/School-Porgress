@@ -44,7 +44,7 @@ export function sanitizeRows(input) {
       if (typeof v === "number" && Number.isFinite(v)) values[k] = v;
       else if (typeof v === "string") values[k] = v.slice(0, 20);
     }
-    return { line: numOrNull(r?.line) ?? 0, name: str(r?.name, 191), values };
+    return { line: numOrNull(r?.line) ?? 0, name: str(r?.name, 191), code: str(r?.code, 50), values };
   });
 }
 

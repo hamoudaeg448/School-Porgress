@@ -41,7 +41,7 @@ export const LIKELY_MIN = 0.6;
 // items: [{ name }], candidates: [{ id, fullName }]. Each candidate is used at most once.
 // Returns, per item: { status: "exact" | "likely" | "none", id, suggestions: [ids] }.
 export function matchAll(items, candidates) {
-  const out = items.map(() => ({ status: "none", id: null, suggestions: [] }));
+  const out = items.map(() => ({ status: "none", id: null, suggestions: [], note: "" }));
   const taken = new Set();
   const done = new Set();
 
@@ -84,4 +84,43 @@ export function matchAll(items, candidates) {
       .map((x) => x.id);
   }
   return out;
+}
+
+// Matching by student number. items: [{ code, name? }], candidates: [{ id, studentCode, fullName }].
+// The number decides; a name, when the file has one, only settles a number shared by several classes
+// and warns when the name does not look like the student that number belongs to.
+export function matchByCode(items, candidates) {
+  const byCode = new Map();
+  for (const c of candidates) {
+    if (!byCode.has(c.studentCode)) byCode.set(c.studentCode, []);
+    byCode.get(c.studentCode).push(c);
+  }
+  const closest = (name) =>
+    name
+      ? candidates
+          .map((c) => ({ id: c.id, s: similarity(name, c.fullName) }))
+          .filter((x) => x.s >= 0.4)
+          .sort((a, b) => b.s - a.s)
+          .slice(0, 3)
+          .map((x) => x.id)
+      : [];
+
+  return items.map((it) => {
+    const hits = byCode.get(it.code) || [];
+    if (hits.length === 1) {
+      const c = hits[0];
+      if (it.name && similarity(it.name, c.fullName) < 0.4)
+        return { status: "likely", id: c.id, suggestions: [], note: `Number matches ${c.fullName}, but the name in the file differs` };
+      return { status: "exact", id: c.id, suggestions: [], note: "" };
+    }
+    if (hits.length > 1) {
+      if (it.name) {
+        const ranked = hits.map((c) => ({ c, s: similarity(it.name, c.fullName) })).sort((a, b) => b.s - a.s);
+        if (ranked[0].s >= 0.6 && ranked[0].s - ranked[1].s >= 0.1)
+          return { status: "likely", id: ranked[0].c.id, suggestions: [], note: "This number exists in several classes; chosen by name" };
+      }
+      return { status: "none", id: null, suggestions: hits.slice(0, 3).map((c) => c.id), note: "This number exists in several classes" };
+    }
+    return { status: "none", id: null, suggestions: closest(it.name), note: `No student has number ${it.code}` };
+  });
 }

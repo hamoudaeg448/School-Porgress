@@ -41,6 +41,14 @@ export default function GradebookImport({ scopes, terms, subjects }) {
             Excel file (.xlsx)
             <input name="file" type="file" accept=".xlsx" required />
           </label>
+          <label>
+            Match students by
+            <select name="matchBy" defaultValue="auto">
+              <option value="auto">Student number if the file has one, otherwise name</option>
+              <option value="code">Student number</option>
+              <option value="name">Name</option>
+            </select>
+          </label>
           <label className="check">
             <input name="zeroIsAbsent" type="checkbox" defaultChecked /> A score of 0 means the student did not sit it
           </label>
@@ -48,7 +56,8 @@ export default function GradebookImport({ scopes, terms, subjects }) {
           {preview?.error && <p className="error" role="alert">{preview.error}</p>}
         </form>
         <p className="muted small">
-          Student names are in column A, with quizzes across the top. Maximum marks are read from headers such as “quiz 1/50”.
+          Students are listed down the left (a student number column, a name column, or both), with quizzes across the top.
+          Maximum marks are read from headers such as “quiz 1/50”.
           A retake score replaces the original.
         </p>
       </section>
@@ -149,7 +158,7 @@ export function Review({ preview }) {
         <h2>2. Check the columns</h2>
         <p>
           <strong>{preview.fileName}</strong> · sheet “{preview.sheet}” · {preview.subjectName} · {preview.termName} ·{" "}
-          {preview.rows.length} students · {preview.retakeScores} retake score{preview.retakeScores === 1 ? "" : "s"}
+          {preview.rows.length} students · matched by {preview.byCode ? "student number" : "name"} · {preview.retakeScores} retake score{preview.retakeScores === 1 ? "" : "s"}
         </p>
         {preview.otherSheets > 0 && (
           <p className="muted small">Only the first sheet was read. {preview.otherSheets} other sheet{preview.otherSheets === 1 ? " was" : "s were"} ignored.</p>
@@ -194,7 +203,7 @@ export function Review({ preview }) {
         <div className="table-wrap flat preview tall">
           <table>
             <thead>
-              <tr><th>Name in the file</th><th>Student</th><th>Marks</th></tr>
+              <tr><th>{preview.byCode ? "Student in the file" : "Name in the file"}</th><th>Student</th><th>Marks</th></tr>
             </thead>
             <tbody>
               {preview.rows.map((row, i) => {
@@ -205,16 +214,17 @@ export function Review({ preview }) {
                 return (
                   <tr key={i}>
                     <td>
-                      {row.name}
+                      {preview.byCode ? `${row.code}${row.name ? ` · ${row.name}` : ""}` : row.name}
                       <br />
                       <span className={`chip ${chipClass}`}>{chipText}</span>
+                      {m.note && <small className="muted"> {m.note}</small>}
                       {dup && <small className="error"> Chosen on two rows</small>}
                     </td>
                     <td>
                       {m.status === "exact" ? (
                         labelOf.get(m.id)
                       ) : (
-                        <select value={choices[i] || ""} onChange={(e) => setChoices((p) => ({ ...p, [i]: e.target.value }))} aria-label={`Student for ${row.name}`}>
+                        <select value={choices[i] || ""} onChange={(e) => setChoices((p) => ({ ...p, [i]: e.target.value }))} aria-label={`Student for ${row.name || row.code}`}>
                           <option value="">Skip this row</option>
                           {m.id && <option value={m.id}>{labelOf.get(m.id)}</option>}
                           {near.length > 0 && (

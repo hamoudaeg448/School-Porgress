@@ -1,6 +1,6 @@
 import { db } from "./db";
 import { getCurrentYear } from "./year";
-import { matchAll } from "./names";
+import { matchAll, matchByCode } from "./names";
 
 export const labelOf = (s) => ({ id: s.id, label: `${s.fullName} (${s.classGroup.name} · ${s.studentCode})` });
 
@@ -20,7 +20,10 @@ export async function loadScope(scope) {
   return { year, classWhere, students };
 }
 
-export async function matchRows(scope, rows) {
+export async function matchRows(scope, rows, byCode) {
   const { students } = await loadScope(scope);
-  return { students: students.map(labelOf), matches: matchAll(rows.map((r) => ({ name: r.name })), students) };
+  const matches = byCode
+    ? matchByCode(rows.map((r) => ({ code: r.code, name: r.name })), students)
+    : matchAll(rows.map((r) => ({ name: r.name })), students);
+  return { students: students.map(labelOf), matches };
 }
