@@ -1,5 +1,5 @@
 import { db } from "./db";
-import { loadResults, loadAssessments, weighted, groupBy, bandOf, judge, mean } from "./analytics";
+import { loadResults, loadAssessments, loadTermNames, weighted, groupBy, bandOf, judge, mean } from "./analytics";
 
 // Everything a printed report needs, for one student or for a whole class.
 export async function loadReports({ classGroupId, studentId }) {
@@ -10,6 +10,7 @@ export async function loadReports({ classGroupId, studentId }) {
   const rows = await loadResults(cls.yearId, classmates.map((s) => s.id));
   const assessments = await loadAssessments(cls.yearId, { classGroupId });
   const classOverall = weighted(rows);
+  const termNames = await loadTermNames(cls.yearId);
 
   const reports = classmates
     .filter((s) => !studentId || s.id === studentId)
@@ -48,5 +49,5 @@ export async function loadReports({ classGroupId, studentId }) {
       };
     });
 
-  return { cls, year: cls.year, classOverall, reports };
+  return { cls, year: cls.year, classOverall, termNames, reports };
 }

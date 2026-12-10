@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { getCurrentYear } from "@/lib/year";
-import { loadResults, weighted, groupBy, bandOf, bandSlices, loadAssessments, mergeAssessments, isReportResult, fmt } from "@/lib/analytics";
+import { loadResults, weighted, groupBy, bandOf, bandSlices, loadAssessments, mergeAssessments, isReportResult, loadTermNames, termName, fmt } from "@/lib/analytics";
 import ScoreBar from "@/components/ScoreBar";
 import { PieChart } from "@/components/charts";
 
@@ -18,6 +18,7 @@ export default async function Dashboard() {
     );
   }
 
+  const termNames = await loadTermNames(year.id);
   const [classes, students, assessments, rows] = await Promise.all([
     db.classGroup.count({ where: { yearId: year.id } }),
     db.student.count({ where: { classGroup: { yearId: year.id } } }),
@@ -106,8 +107,8 @@ export default async function Dashboard() {
                   <ul className="bars">
                     {terms.map((t) => (
                       <li key={t.n}>
-                        <span>Term {t.n}</span>
-                        <ScoreBar value={t.avg} label={`Term ${t.n}`} />
+                        <span>{termName(termNames, t.n)}</span>
+                        <ScoreBar value={t.avg} label={termName(termNames, t.n)} />
                         <strong>{fmt(t.avg)}</strong>
                       </li>
                     ))}

@@ -38,8 +38,8 @@ export default function GradebookImport({ scopes, terms, subjects }) {
             </select>
           </label>
           <label>
-            Excel file (.xlsx)
-            <input name="file" type="file" accept=".xlsx" required />
+            Excel or Word file
+            <input name="file" type="file" accept=".xlsx,.docx" required />
           </label>
           <label>
             Match students by
@@ -56,7 +56,7 @@ export default function GradebookImport({ scopes, terms, subjects }) {
           {preview?.error && <p className="error" role="alert">{preview.error}</p>}
         </form>
         <p className="muted small">
-          Students are listed down the left (a student number column, a name column, or both), with quizzes across the top.
+          Excel sheet or Word table: students are listed down the left (a student number column, a name column, or both), with quizzes across the top.
           Maximum marks are read from headers such as “quiz 1/50”.
           A retake score replaces the original.
         </p>

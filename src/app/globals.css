@@ -281,3 +281,9 @@ h3 { font-size: 1rem; margin: 1rem 0 .25rem; }
 @media print {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+.report-charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr)); gap: 1rem; }
+.report-chart { margin: 0; break-inside: avoid; }
+.report-chart h3 { margin: 0 0 .25rem; }
+.term-row { padding: .5rem 0; border-bottom: 1px solid var(--line); }
+.term-row:last-child { border-bottom: 0; }

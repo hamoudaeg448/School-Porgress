@@ -6,9 +6,10 @@ import { getSession } from "@/lib/auth";
 import { parseGradebook } from "@/lib/gradebook";
 import { effectiveMark, sanitizeRows, sanitizeColumns } from "@/lib/gradebookRules";
 import { loadScope, matchRows } from "@/lib/gradebookImport";
+import { FILE_EXT, BAD_EXT, UNREADABLE } from "@/lib/fileKind";
 
 const MAX_BYTES = 5 * 1024 * 1024;
-const OWN_ERRORS = ["Not a valid", "The workbook", "Could not", "The sheet", "No student"];
+const OWN_ERRORS = ["Not a valid", "The workbook", "Could not", "The sheet", "No student", "No table"];
 
 async function requireAdmin() {
   const session = await getSession();
@@ -29,9 +30,8 @@ export async function previewGradebook(_prev, formData) {
   if (!scope) return { error: "Choose the class or grade the file is for." };
   if (!termId) return { error: "Choose the term." };
   if (!subjectId) return { error: "Choose the subject." };
-  if (!file || typeof file === "string" || file.size === 0) return { error: "Choose an Excel file." };
-  if (!/\.xlsx$/i.test(file.name))
-    return { error: "Please upload an .xlsx file. If yours is .xls, open it in Excel and save it as .xlsx." };
+  if (!file || typeof file === "string" || file.size === 0) return { error: "Choose an Excel or Word file." };
+  if (!FILE_EXT.test(file.name)) return { error: BAD_EXT };
   if (file.size > MAX_BYTES) return { error: "The file is larger than 5 MB." };
 
   let parsed;
@@ -39,7 +39,7 @@ export async function previewGradebook(_prev, formData) {
     parsed = parseGradebook(Buffer.from(await file.arrayBuffer()));
   } catch (e) {
     const known = OWN_ERRORS.some((k) => String(e?.message).startsWith(k));
-    return { error: known ? e.message : "That file could not be read. Check that it is a valid .xlsx gradebook." };
+    return { error: known ? e.message : UNREADABLE };
   }
   if (parsed.rows.length === 0) return { error: "No student rows were found." };
   if (matchBy === "code" && !parsed.hasCode) return { error: "This file has no student number column. Choose to match by name instead." };

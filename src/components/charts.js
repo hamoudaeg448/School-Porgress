@@ -12,6 +12,7 @@ export function BarChart({ categories, series, max = 100, height = 220, label })
   const groupW = (W - left - right) / categories.length;
   const barW = Math.min(36, (groupW * 0.72) / series.length);
   const y = (v) => top + height - (Math.max(0, Math.min(max, v)) / max) * height;
+  const maxChars = Math.max(10, Math.floor(groupW / 6.2)); // longer labels when there is room
   const ticks = [0, 1, 2, 3, 4].map((i) => (max * i) / 4);
 
   return (
@@ -44,7 +45,7 @@ export function BarChart({ categories, series, max = 100, height = 220, label })
               })}
               <text x={left + ci * groupW + groupW / 2} y={top + height + 17} textAnchor="middle">
                 <title>{cat}</title>
-                {shorten(cat, 12)}
+                {shorten(cat, maxChars)}
               </text>
             </g>
           );

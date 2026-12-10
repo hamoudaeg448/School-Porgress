@@ -1,10 +1,21 @@
 import ScoreBar from "@/components/ScoreBar";
-import { BAND_LABEL, bandOf, fmt } from "@/lib/analytics";
+import { BarChart } from "@/components/charts";
+import { BAND_LABEL, bandOf, fmt, groupBy, mean, isReportResult, termName } from "@/lib/analytics";
 
 const TERMS = [1, 2, 3];
 
-export default function ReportCard({ report, cls, year, classOverall, school, printed }) {
+export default function ReportCard({ report, cls, year, classOverall, school, printed, termNames }) {
   const { student, subjects, quizzes, overall, band, strengths, weaknesses } = report;
+
+  // Quizzes and assessments are shown as charts (the term summary is already in the table above).
+  const inTerm = quizzes.filter((q) => !isReportResult(q));
+  const bySubject = [...groupBy(inTerm, (q) => q.subjectId)];
+  const topics = [...groupBy(inTerm.filter((q) => q.topic), (q) => q.topic)].map(([topic, items]) => ({
+    topic,
+    mine: mean(items.map((q) => q.my.p)),
+    cls: mean(items.flatMap((q) => q.results.map((r) => r.p))),
+  }));
+
   return (
     <article className="report">
       <header className="report-head">
@@ -36,7 +47,7 @@ export default function ReportCard({ report, cls, year, classOverall, school, pr
             <thead>
               <tr>
                 <th>Subject</th><th>Score</th><th>Class avg</th>
-                {TERMS.map((t) => <th key={t}>T{t}</th>)}
+                {TERMS.map((t) => <th key={t}>{termName(termNames, t)}</th>)}
                 <th>Change</th><th>Status</th>
               </tr>
             </thead>
@@ -74,23 +85,42 @@ export default function ReportCard({ report, cls, year, classOverall, school, pr
             </section>
           </div>
 
-          {quizzes.length > 0 && (
+          {bySubject.length > 0 && (
             <>
               <h2>Quizzes and assessments</h2>
-              <table>
-                <thead>
-                  <tr><th>Subject</th><th>Name</th><th>Topic</th><th>Term</th><th>Score</th><th>Percent</th><th>Class avg</th></tr>
-                </thead>
-                <tbody>
-                  {quizzes.map((q) => (
-                    <tr key={q.id}>
-                      <td>{q.subject}</td><td>{q.title}</td><td>{q.topic || "—"}</td><td>T{q.term}</td>
-                      <td>{q.my.score}/{q.max}</td><td>{fmt(q.my.p)}</td><td>{fmt(q.classAvg)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+              <p className="muted small">Each bar is one quiz or assessment, as a percentage. The grey bar is the class average.</p>
+              <div className="report-charts">
+                {bySubject.map(([sid, items]) => (
+                  <figure key={sid} className="report-chart">
+                    <h3>{items[0].subject}</h3>
+                    <BarChart
+                      label={`${items[0].subject}: quizzes and assessments`}
+                      categories={items.map((q) => q.title)}
+                      series={[
+                        { name: "This student", cls: "accent", values: items.map((q) => q.my.p) },
+                        { name: "Class average", cls: "muted", values: items.map((q) => q.classAvg) },
+                      ]}
+                      height={120}
+                    />
+                  </figure>
+                ))}
+              </div>
             </>
+          )}
+
+          {topics.length > 0 && (
+            <figure className="report-chart">
+              <h2>By topic</h2>
+              <BarChart
+                label="Student and class average by topic"
+                categories={topics.map((t) => t.topic)}
+                series={[
+                  { name: "This student", cls: "accent", values: topics.map((t) => t.mine) },
+                  { name: "Class average", cls: "muted", values: topics.map((t) => t.cls) },
+                ]}
+                height={110}
+              />
+            </figure>
           )}
         </>
       )}

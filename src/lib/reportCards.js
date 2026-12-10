@@ -105,7 +105,7 @@ export function readReportCards(buffer) {
       card.rows.push({ subject: subject.replace(/\s+/g, " ").trim(), full: toNum(full), mark: toNum(mark) });
     }
   }
-  return cards.map(({ name, code, stage, term, heading, rows }) => ({ name, code, stage, term, heading, rows }));
+  return cards.map(({ name, code, stage, term, heading, rows }) => ({ name, code, stage, term, heading, rows, source: "word" }));
 }
 
 // Anything coming back from the browser is re-cleaned before use.
@@ -115,6 +115,7 @@ export function sanitizeCards(input) {
   return input.slice(0, 500).map((c) => ({
     name: String(c?.name || "").replace(/\s+/g, " ").trim().slice(0, 191),
     code: String(c?.code || "").replace(/\D/g, "").slice(0, 20),
+    source: c?.source === "excel" ? "excel" : "word",
     stage: num(c?.stage),
     term: num(c?.term),
     heading: String(c?.heading || "").slice(0, 60),

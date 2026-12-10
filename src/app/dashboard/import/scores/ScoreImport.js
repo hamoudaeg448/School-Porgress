@@ -35,14 +35,14 @@ export default function ScoreImport({ scopes, terms }) {
             </select>
           </label>
           <label>
-            Word file (.docx)
-            <input name="file" type="file" accept=".docx" required />
+            Word or Excel file
+            <input name="file" type="file" accept=".xlsx,.docx" required />
           </label>
           <button type="submit" disabled={previewing}>{previewing ? "Reading…" : "Preview"}</button>
           {preview?.error && <p className="error" role="alert">{preview.error}</p>}
         </form>
         <p className="muted small">
-          Each student&apos;s name, subjects, full marks and marks come from the file. Students are matched by name.
+          Word: one report card per student (or a results table). Excel: one row per student and one column per subject, with the maximum in the header (for example “Math/100”; 100 is assumed if missing). Students are matched by their number when a card or row has one, otherwise by name.
         </p>
       </section>
 
@@ -113,7 +113,7 @@ function Review({ preview }) {
               return (
                 <tr key={c.index}>
                   <td>
-                    {c.name || <span className="muted">(no name)</span>}
+                    {c.name || (c.code ? `No. ${c.code}` : <span className="muted">(no name)</span>)}
                     <br />
                     <span className={`chip ${chip}`}>{text}</span>
                     {c.headingMismatch && <small className="error"> File heading: “{c.heading || "none"}”</small>}

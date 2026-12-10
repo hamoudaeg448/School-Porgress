@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
-import { loadResults, weighted, groupBy, bandOf, judge, loadAssessments, isReportResult, mean, BANDS, BAND_LABEL, fmt } from "@/lib/analytics";
+import { loadResults, weighted, groupBy, bandOf, judge, loadAssessments, isReportResult, mean, loadTermNames, termName, BANDS, BAND_LABEL, fmt } from "@/lib/analytics";
 import ScoreBar from "@/components/ScoreBar";
 import { EditStudentForm, DeleteStudentForm } from "../forms";
 import { BarChart, PieChart, CandleChart, RangeChart } from "@/components/charts";
@@ -56,6 +56,7 @@ export default async function StudentProfile({ params }) {
   const strengths = subjects.filter((s) => s.strengths.length).sort((a, b) => b.avg - a.avg);
   const weaknesses = subjects.filter((s) => s.weaknesses.length).sort((a, b) => a.avg - b.avg);
 
+  const termNames = await loadTermNames(student.classGroup.yearId);
   const classAssessments = await loadAssessments(student.classGroup.yearId, { classGroupId: student.classGroupId });
   const quizRows = classAssessments
     .map((a) => {
@@ -85,7 +86,7 @@ export default async function StudentProfile({ params }) {
         .sort((a, b) => a[0] - b[0])
         .map(([t, its]) => {
           const ps = its.map((q) => q.my.p);
-          return { label: `Term ${t}`, open: ps[0], close: ps[ps.length - 1], high: Math.max(...ps), low: Math.min(...ps), count: ps.length };
+          return { label: termName(termNames, t), open: ps[0], close: ps[ps.length - 1], high: Math.max(...ps), low: Math.min(...ps), count: ps.length };
         }),
     }))
     .filter((s) => s.candles.some((c) => c.count >= 2));
@@ -186,7 +187,7 @@ export default async function StudentProfile({ params }) {
                     <th>Subject</th>
                     <th>Score</th>
                     <th>Class avg</th>
-                    {TERMS.map((t) => <th key={t}>T{t}</th>)}
+                    {TERMS.map((t) => <th key={t}>{termName(termNames, t)}</th>)}
                     <th>Change</th>
                   </tr>
                 </thead>
@@ -320,7 +321,7 @@ export default async function StudentProfile({ params }) {
                         <td>{q.subject}</td>
                         <td>{q.title}</td>
                         <td>{q.topic || <span className="muted">—</span>}</td>
-                        <td>T{q.term}</td>
+                        <td>{termName(termNames, q.term)}</td>
                         <td>{q.my.score}/{q.max}</td>
                         <td>{fmt(q.my.p)}</td>
                         <td>{fmt(q.classAvg)}</td>

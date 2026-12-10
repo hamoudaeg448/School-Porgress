@@ -55,8 +55,8 @@ export async function buildPlan({ scope, termId, cards, choices = {} }) {
 
   const out = cards.map((c, index) => {
     const card = {
-      index, name: c.name, stage: c.stage, term: c.term, heading: c.heading,
-      headingMismatch: c.term !== term.number,
+      index, name: c.name, code: c.code, stage: c.stage, term: c.term, heading: c.heading,
+      headingMismatch: c.source !== "excel" && c.term !== term.number,
       status: "unmatched", studentId: null, classGroupId: null, studentLabel: "",
       candidates: [], suggestions: [], rows: [],
     };
@@ -86,7 +86,7 @@ export async function buildPlan({ scope, termId, cards, choices = {} }) {
           .map((x) => label(x.s));
       }
     }
-    if (!c.name) card.status = "unmatched";
+    if (!c.name && !student) card.status = "unmatched";
     if (student) {
       card.studentId = student.id;
       card.classGroupId = student.classGroupId;
@@ -136,6 +136,6 @@ export async function buildPlan({ scope, termId, cards, choices = {} }) {
     students: students.map(label),
     term: { id: term.id, number: term.number, endsOn: term.endsOn },
     title,
-    headingMismatches: cards.filter((c) => c.term !== term.number).length,
+    headingMismatches: cards.filter((c) => c.source !== "excel" && c.term !== term.number).length,
   };
 }

@@ -9,6 +9,7 @@ const LINKS = [
   { href: "/dashboard/students", label: "Students" },
   { href: "/dashboard/subjects", label: "Subjects" },
   { href: "/dashboard/classes", label: "Classes" },
+  { href: "/dashboard/terms", label: "Terms" },
 ];
 const IMPORTS = [
   { href: "/dashboard/import/students", label: "Import students", hint: "Class lists from Excel" },

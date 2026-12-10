@@ -45,14 +45,14 @@ export default function StudentImport({ classes }) {
             </select>
           </label>
           <label>
-            Excel file (.xlsx)
-            <input name="file" type="file" accept=".xlsx" required />
+            Excel or Word file
+            <input name="file" type="file" accept=".xlsx,.docx" required />
           </label>
           <button type="submit" disabled={previewing}>{previewing ? "Reading…" : "Preview"}</button>
           {preview?.error && <p className="error" role="alert">{preview.error}</p>}
         </form>
         <p className="muted small">
-          Column A is the student number, column B is the student name. Numbers like 1 become 001.
+          Excel: column A is the student number and column B the name. Word: a table with number and name columns, or one student per line (for example “1. Ahmed Ali”). Numbers like 1 become 001.
         </p>
       </section>
 

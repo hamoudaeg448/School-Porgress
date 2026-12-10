@@ -1,4 +1,4 @@
-import { readGrid } from "./xlsxGrid";
+import { readAnyGrid } from "./fileGrid";
 import { normalizeNo } from "./studentSheet";
 
 // Reads a teacher's gradebook: students down the left (a student-number column, a name column, or both),
@@ -29,7 +29,10 @@ const letter = (i) => {
 const numeric = (v) => typeof v === "number" || (typeof v === "string" && /^\d+(\.\d+)?$/.test(v));
 
 export function parseGradebook(buffer) {
-  const g = readGrid(buffer);
+  return parseGradebookGrid(readAnyGrid(buffer));
+}
+
+export function parseGradebookGrid(g) {
   const cell = (r, c) => (g.rows[r] ? g.rows[r][c] : undefined);
   const warnings = [];
   const text = (r, c) => {

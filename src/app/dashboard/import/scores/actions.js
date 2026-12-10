@@ -3,7 +3,9 @@
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { getSession } from "@/lib/auth";
-import { readReportCards, sanitizeCards } from "@/lib/reportCards";
+import { sanitizeCards } from "@/lib/reportCards";
+import { readReportFile } from "@/lib/reportGrid";
+import { FILE_EXT, BAD_EXT, UNREADABLE } from "@/lib/fileKind";
 import { buildPlan } from "@/lib/reportImport";
 
 const MAX_BYTES = 5 * 1024 * 1024;
@@ -23,18 +25,17 @@ export async function previewScores(_prev, formData) {
 
   if (!scope) return { error: "Choose the class or grade the file is for." };
   if (!termId) return { error: "Choose the term." };
-  if (!file || typeof file === "string" || file.size === 0) return { error: "Choose a Word file." };
-  if (!/\.docx$/i.test(file.name))
-    return { error: "Please upload a .docx file. If yours is .doc, open it in Word and save it as .docx." };
+  if (!file || typeof file === "string" || file.size === 0) return { error: "Choose an Excel or Word file." };
+  if (!FILE_EXT.test(file.name)) return { error: BAD_EXT };
   if (file.size > MAX_BYTES) return { error: "The file is larger than 5 MB." };
 
   let cards;
   try {
-    cards = sanitizeCards(readReportCards(Buffer.from(await file.arrayBuffer())));
+    cards = sanitizeCards(readReportFile(Buffer.from(await file.arrayBuffer())));
   } catch {
-    return { error: "That file could not be read. Check that it is a valid .docx file." };
+    return { error: UNREADABLE };
   }
-  if (cards.length === 0) return { error: "No report cards were found in this file." };
+  if (cards.length === 0) return { error: "No students or results were found in this file." };
 
   try {
     const plan = await buildPlan({ scope, termId, cards });

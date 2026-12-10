@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { getCurrentYear } from "@/lib/year";
-import { loadResults, weighted, groupBy, bandOf, bandSlices, loadAssessments, mergeAssessments, mean, BANDS, BAND_LABEL, fmt } from "@/lib/analytics";
+import { loadResults, weighted, groupBy, bandOf, bandSlices, loadAssessments, mergeAssessments, mean, loadTermNames, termName, BANDS, BAND_LABEL, fmt } from "@/lib/analytics";
 import ScoreBar from "@/components/ScoreBar";
 import { BarChart, PieChart } from "@/components/charts";
 import { predict, outlookOf, MIN_RESULTS } from "@/lib/prediction";
@@ -22,6 +22,7 @@ export default async function SubjectPage({ params, searchParams }) {
   if (!subject) notFound();
   const year = await getCurrentYear();
   if (!year) notFound();
+  const termNames = await loadTermNames(year.id);
 
   const classId = Number(sp?.class) || null;
   const sort = SORTS[sp?.sort] ? sp.sort : "high";
@@ -150,8 +151,8 @@ export default async function SubjectPage({ params, searchParams }) {
                   <ul className="bars">
                     {byTerm.map((t) => (
                       <li key={t.n}>
-                        <span>Term {t.n}</span>
-                        <ScoreBar value={t.avg} label={`Term ${t.n}`} />
+                        <span>{termName(termNames, t.n)}</span>
+                        <ScoreBar value={t.avg} label={termName(termNames, t.n)} />
                         <strong>{fmt(t.avg)}</strong>
                       </li>
                     ))}
@@ -196,7 +197,7 @@ export default async function SubjectPage({ params, searchParams }) {
                 <tbody>
                   {assessments.map((a) => (
                     <tr key={a.key}>
-                      <td>T{a.term}</td>
+                      <td>{termName(termNames, a.term)}</td>
                       <td>{a.title}</td>
                       <td>{a.topic || <span className="muted">—</span>}</td>
                       <td>{a.maxVaries ? "varies" : a.max}</td>
@@ -304,7 +305,7 @@ export default async function SubjectPage({ params, searchParams }) {
                     <th>Student</th>
                     <th>Class</th>
                     <th>Score</th>
-                    {TERMS.map((t) => <th key={t}>T{t}</th>)}
+                    {TERMS.map((t) => <th key={t}>{termName(termNames, t)}</th>)}
                     <th>Change</th>
                     <th>Status</th>
                   </tr>

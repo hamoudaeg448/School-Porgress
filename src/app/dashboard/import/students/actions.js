@@ -3,7 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { getSession } from "@/lib/auth";
-import { readStudentSheet } from "@/lib/studentSheet";
+import { readStudentList } from "@/lib/studentList";
+import { FILE_EXT, BAD_EXT, UNREADABLE } from "@/lib/fileKind";
 import { validateStudents } from "@/lib/studentImport";
 
 const MAX_BYTES = 5 * 1024 * 1024;
@@ -23,17 +24,16 @@ export async function previewStudents(_prev, formData) {
 
   if (!classId) return { error: "Choose a class." };
   if (!file || typeof file === "string" || file.size === 0) return { error: "Choose an Excel file." };
-  if (!/\.xlsx$/i.test(file.name))
-    return { error: "Please upload an .xlsx file. If yours is .xls, open it in Excel and save it as .xlsx." };
+  if (!FILE_EXT.test(file.name)) return { error: BAD_EXT };
   if (file.size > MAX_BYTES) return { error: "The file is larger than 5 MB." };
 
   let parsed;
   try {
-    parsed = await readStudentSheet(Buffer.from(await file.arrayBuffer()));
+    parsed = await readStudentList(Buffer.from(await file.arrayBuffer()));
   } catch {
-    return { error: "That file could not be read. Check that it is a valid .xlsx file." };
+    return { error: UNREADABLE };
   }
-  if (parsed.rows.length === 0) return { error: "No student rows were found in the first sheet." };
+  if (parsed.rows.length === 0) return { error: "No student rows were found in the file." };
   if (parsed.rows.length > MAX_ROWS) return { error: `The file has more than ${MAX_ROWS} rows.` };
 
   const rows = await validateStudents(classId, parsed.rows);

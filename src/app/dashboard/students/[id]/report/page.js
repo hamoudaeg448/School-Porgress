@@ -23,7 +23,7 @@ export default async function StudentReportPage({ params }) {
         <PrintButton />
       </div>
       <ReportCard
-        report={data.reports[0]} cls={data.cls} year={data.year} classOverall={data.classOverall}
+        report={data.reports[0]} cls={data.cls} year={data.year} classOverall={data.classOverall} termNames={data.termNames}
         school={process.env.SCHOOL_NAME || ""} printed={new Date().toISOString().slice(0, 10)}
       />
     </>

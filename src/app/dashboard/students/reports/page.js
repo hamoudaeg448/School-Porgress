@@ -28,7 +28,7 @@ export default async function ClassReportsPage({ searchParams }) {
       </div>
       {data.reports.map((r) => (
         <ReportCard
-          key={r.student.id} report={r} cls={data.cls} year={data.year} classOverall={data.classOverall}
+          key={r.student.id} report={r} cls={data.cls} year={data.year} classOverall={data.classOverall} termNames={data.termNames}
           school={process.env.SCHOOL_NAME || ""} printed={printed}
         />
       ))}

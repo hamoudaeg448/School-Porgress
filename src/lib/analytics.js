@@ -132,3 +132,10 @@ export function mergeAssessments(list) {
     })
     .sort((a, b) => a.date - b.date || a.title.localeCompare(b.title));
 }
+
+// Term names are editable, so pages show the name from the database rather than "Term 1".
+export async function loadTermNames(yearId) {
+  const terms = await db.term.findMany({ where: { yearId }, orderBy: { number: "asc" }, select: { number: true, name: true } });
+  return Object.fromEntries(terms.map((t) => [t.number, t.name]));
+}
+export const termName = (names, n) => names?.[n] || `Term ${n}`;
