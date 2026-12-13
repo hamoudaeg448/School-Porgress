@@ -1,164 +1,283 @@
-import { unzipSync, strFromU8 } from "fflate";
+"use client";
 
-// Reads sheets of an .xlsx into grids of numbers and text, plus merged cell ranges.
-// readGrid reads the first sheet only; readAllGrids reads every visible sheet.
-const MAX_UNZIPPED = 50 * 1024 * 1024;
+import Link from "next/link";
+import { useActionState, useState } from "react";
+import { previewScores, importScores } from "./actions";
 
-function decode(s) {
-  return s.replace(/&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos);/gi, (m, e) => {
-    const k = e.toLowerCase();
-    if (k === "amp") return "&";
-    if (k === "lt") return "<";
-    if (k === "gt") return ">";
-    if (k === "quot") return '"';
-    if (k === "apos") return "'";
-    const code =
-      k[1] === "x" ? parseInt(k.slice(2), 16) : parseInt(k.slice(1), 10);
-    try {
-      return String.fromCodePoint(code);
-    } catch {
-      return "";
-    }
-  });
-}
-const attr = (tag, name) => {
-  const m = tag.match(new RegExp(`\\b${name}="([^"]*)"`));
-  return m ? decode(m[1]) : "";
+const STATUS = {
+  matched: ["Matched", "strong"],
+  manual: ["Chosen", "ontrack"],
+  unmatched: ["No match", "support"],
+  ambiguous: ["Several matches", "support"],
 };
-function textRuns(xml) {
-  const clean = xml.replace(/<rPh\b[\s\S]*?<\/rPh>/g, "");
-  let out = "";
-  for (const m of clean.matchAll(/<t\b[^>]*?(?:\/>|>([\s\S]*?)<\/t>)/g))
-    out += m[1] ? decode(m[1]) : "";
-  return out;
-}
-const colIndex = (letters) =>
-  letters.split("").reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0) - 1;
+const ROW_NOTE = {
+  new: "new",
+  same: "unchanged",
+  changed: "will update",
+  skip: "skipped",
+  error: "problem",
+};
 
-function openWorkbook(buffer) {
-  let files;
-  try {
-    files = unzipSync(new Uint8Array(buffer), {
-      filter: (f) =>
-        f.originalSize < MAX_UNZIPPED &&
-        /^xl\/(workbook\.xml|_rels\/workbook\.xml\.rels|sharedStrings\.xml|worksheets\/[^/]+\.xml)$/.test(
-          f.name,
-        ),
-    });
-  } catch {
-    throw new Error("Not a valid .xlsx file.");
-  }
-  const read = (name) => (files[name] ? strFromU8(files[name]) : "");
-
-  const sheets = [...read("xl/workbook.xml").matchAll(/<sheet\b[^>]*>/g)].map(
-    (m) => ({
-      name: attr(m[0], "name"),
-      rid: attr(m[0], "r:id"),
-      hidden: /^(hidden|veryHidden)$/.test(attr(m[0], "state")),
-    }),
+export default function ScoreImport({ scopes, terms }) {
+  const [preview, previewAction, previewing] = useActionState(
+    previewScores,
+    null,
   );
-  if (sheets.length === 0) throw new Error("The workbook has no sheets.");
 
-  const targets = {};
-  for (const m of read("xl/_rels/workbook.xml.rels").matchAll(
-    /<Relationship\b[^>]*>/g,
-  ))
-    targets[attr(m[0], "Id")] = attr(m[0], "Target").replace(/^\//, "");
+  return (
+    <>
+      <section className="card">
+        <h2>1. Choose the students, the term and the file</h2>
+        <form action={previewAction} className="inline-form">
+          <label>
+            Students
+            <select name="scope" required defaultValue="">
+              <option value="" disabled>
+                Select
+              </option>
+              {scopes.map((s) => (
+                <option key={s.value} value={s.value}>
+                  {s.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Term
+            <select name="termId" required defaultValue="">
+              <option value="" disabled>
+                Select
+              </option>
+              {terms.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Word or Excel file
+            <input name="file" type="file" accept=".xlsx,.docx" required />
+          </label>
+          <button type="submit" disabled={previewing}>
+            {previewing ? "Reading…" : "Preview"}
+          </button>
+          {preview?.error && (
+            <p className="error" role="alert">
+              {preview.error}
+            </p>
+          )}
+        </form>
+        <p className="muted small">
+          Word: one report card per student (or a results table). Excel: one row
+          per student and one column per subject, with the maximum in the header
+          (for example “Math/100”; 100 is assumed if missing). Students are
+          matched by their number when a card or row has one, otherwise by name.
+        </p>
+      </section>
 
-  const shared = [
-    ...read("xl/sharedStrings.xml").matchAll(
-      /<si\b[^>]*?(?:\/>|>([\s\S]*?)<\/si>)/g,
-    ),
-  ].map((m) => (m[1] ? textRuns(m[1]) : ""));
-
-  const sheetXml = (sheet) => {
-    const target = targets[sheet.rid] || "";
-    return read(target.startsWith("xl/") ? target : `xl/${target}`);
-  };
-  return { sheets, shared, sheetXml };
+      {preview?.plan && <Review key={preview.at} preview={preview} />}
+    </>
+  );
 }
 
-function parseSheet(xml, shared) {
-  const value = (attrs, inner) => {
-    const type = attr(attrs, "t");
-    const v = (inner.match(/<v\b[^>]*>([\s\S]*?)<\/v>/) || [])[1];
-    if (type === "inlineStr") return textRuns(inner).trim();
-    if (v == null) return "";
-    if (type === "s") return (shared[Number(v)] ?? "").trim();
-    if (type === "str") return decode(v).trim();
-    if (type === "b") return v === "1" ? "TRUE" : "FALSE";
-    if (type === "e") return "";
-    const n = Number(v);
-    return Number.isFinite(n) ? n : decode(v).trim();
-  };
+function Review({ preview }) {
+  const { plan } = preview;
+  const [choices, setChoices] = useState({});
+  const [result, action, pending] = useActionState(importScores, null);
 
-  const rows = [];
-  let maxCol = 0;
-  let auto = 0;
-  for (const rm of xml.matchAll(/<row\b([^>]*?)(?:\/>|>([\s\S]*?)<\/row>)/g)) {
-    auto += 1;
-    const r = (Number(attr(rm[1], "r")) || auto) - 1;
-    if (r > 5000) throw new Error("The sheet has too many rows.");
-    const row = rows[r] || (rows[r] = []);
-    for (const cm of (rm[2] || "").matchAll(
-      /<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g,
-    )) {
-      const ref = attr(cm[1], "r").match(/^([A-Z]+)/);
-      if (!ref) continue;
-      const c = colIndex(ref[1]);
-      if (c > 100) continue;
-      const v = value(cm[1], cm[2] || "");
-      if (v !== "") {
-        row[c] = v;
-        maxCol = Math.max(maxCol, c);
-      }
-    }
+  if (result?.done) {
+    return (
+      <section className="card">
+        <h2>Scores saved</h2>
+        <p>
+          Saved {result.written} marks for {result.students} student
+          {result.students === 1 ? "" : "s"}.
+          {result.skipped > 0 &&
+            ` ${result.skipped} card${result.skipped === 1 ? " was" : "s were"} skipped (no student chosen).`}
+        </p>
+        {result.newSubjects.length > 0 && (
+          <p>New subjects created: {result.newSubjects.join(", ")}.</p>
+        )}
+        <p>
+          <Link href="/dashboard">See the overview</Link> ·{" "}
+          <Link href="/dashboard/students">Students</Link> ·{" "}
+          <a href="/dashboard/import/scores">Import another file</a>
+        </p>
+      </section>
+    );
   }
 
-  const merges = [...xml.matchAll(/<mergeCell\b[^>]*>/g)]
-    .map((m) => attr(m[0], "ref").match(/^([A-Z]+)(\d+):([A-Z]+)(\d+)$/))
-    .filter(Boolean)
-    .map((m) => ({
-      r1: m[2] - 1,
-      c1: colIndex(m[1]),
-      r2: m[4] - 1,
-      c2: colIndex(m[3]),
-    }));
+  const resolved = (c) => Boolean(c.studentId || choices[c.index]);
+  const ready = plan.cards.filter(resolved).length;
+  const problems = plan.cards.filter((c) =>
+    c.rows.some((r) => r.state === "error"),
+  ).length;
+  const marks = plan.cards.reduce((n, c) => {
+    if (c.studentId)
+      return (
+        n +
+        c.rows.filter((r) => r.state === "new" || r.state === "changed").length
+      );
+    return choices[c.index]
+      ? n +
+          c.rows.filter((r) => r.state !== "skip" && r.state !== "error").length
+      : n;
+  }, 0);
 
-  return { rows, maxCol, merges };
-}
+  return (
+    <section className="card">
+      <h2>2. Check and save</h2>
+      <p>
+        <strong>{preview.fileName}</strong> · {plan.cards.length} report cards ·{" "}
+        {plan.title}
+      </p>
+      {plan.headingMismatches > 0 && (
+        <p className="error">
+          {plan.headingMismatches} card
+          {plan.headingMismatches === 1 ? " has" : "s have"} a heading other
+          than “{plan.title}”. They are marked below. Check that their marks
+          belong to this term.
+        </p>
+      )}
+      {plan.newSubjects.length > 0 && (
+        <p className="muted small">
+          New subjects that will be created:{" "}
+          <strong>{plan.newSubjects.join(", ")}</strong>
+        </p>
+      )}
+      <p>
+        {ready} students ready · {plan.cards.length - ready} need a choice or
+        will be skipped · {problems} with problems
+      </p>
 
-// First sheet only. Unchanged behaviour, used by the importers that expect one sheet.
-export function readGrid(buffer) {
-  const { sheets, shared, sheetXml } = openWorkbook(buffer);
-  const xml = sheetXml(sheets[0]);
-  if (!xml) throw new Error("Could not read the first sheet.");
-  return {
-    sheet: sheets[0].name,
-    otherSheets: sheets.length - 1,
-    ...parseSheet(xml, shared),
-  };
-}
+      <div className="table-wrap flat preview tall">
+        <table>
+          <thead>
+            <tr>
+              <th>Name in the file</th>
+              <th>Student</th>
+              <th>Marks</th>
+            </tr>
+          </thead>
+          <tbody>
+            {plan.cards.map((c) => {
+              const [text, chip] =
+                STATUS[choices[c.index] ? "manual" : c.status];
+              return (
+                <tr key={c.index}>
+                  <td>
+                    {c.name ||
+                      (c.code ? (
+                        `No. ${c.code}`
+                      ) : (
+                        <span className="muted">(no name)</span>
+                      ))}
+                    <br />
+                    <span className={`chip ${chip}`}>{text}</span>
+                    {c.headingMismatch && (
+                      <small className="error">
+                        {" "}
+                        File heading: “{c.heading || "none"}”
+                      </small>
+                    )}
+                  </td>
+                  <td>
+                    {c.studentId ? (
+                      c.studentLabel
+                    ) : (
+                      <select
+                        value={choices[c.index] || ""}
+                        onChange={(e) =>
+                          setChoices((p) => ({
+                            ...p,
+                            [c.index]: e.target.value,
+                          }))
+                        }
+                        aria-label={`Student for ${c.name}`}
+                      >
+                        <option value="">Skip this card</option>
+                        {(c.candidates.length ? c.candidates : c.suggestions)
+                          .length > 0 && (
+                          <optgroup
+                            label={
+                              c.candidates.length
+                                ? "Matching names"
+                                : "Closest names"
+                            }
+                          >
+                            {(c.candidates.length
+                              ? c.candidates
+                              : c.suggestions
+                            ).map((s) => (
+                              <option key={`s${s.id}`} value={s.id}>
+                                {s.label}
+                              </option>
+                            ))}
+                          </optgroup>
+                        )}
+                        <optgroup label="All students">
+                          {plan.students.map((s) => (
+                            <option key={s.id} value={s.id}>
+                              {s.label}
+                            </option>
+                          ))}
+                        </optgroup>
+                      </select>
+                    )}
+                  </td>
+                  <td>
+                    <details>
+                      <summary>{c.rows.length} subjects</summary>
+                      <ul className="mark-list">
+                        {c.rows.map((r, i) => (
+                          <li
+                            key={i}
+                            className={r.state === "error" ? "error" : ""}
+                          >
+                            {r.subjectName}: {r.mark ?? "—"}/{r.full ?? "—"}{" "}
+                            <small className="muted">
+                              {ROW_NOTE[r.state]}
+                              {r.state === "changed" && ` (was ${r.old})`}
+                              {r.note && ` · ${r.note}`}
+                              {r.isNewSubject && " · new subject"}
+                            </small>
+                          </li>
+                        ))}
+                      </ul>
+                    </details>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
 
-// Every visible sheet, in workbook order. Hidden sheets and sheets with no data are left out.
-// Each item has the same shape as readGrid's result, so the same row logic can run on each one.
-export function readAllGrids(buffer) {
-  const { sheets, shared, sheetXml } = openWorkbook(buffer);
-  const grids = [];
-  for (const sheet of sheets) {
-    if (sheet.hidden) continue;
-    const xml = sheetXml(sheet);
-    if (!xml) continue;
-    let grid;
-    try {
-      grid = parseSheet(xml, shared);
-    } catch (e) {
-      throw new Error(`Sheet “${sheet.name}”: ${e.message}`);
-    }
-    if (grid.rows.some((r) => r && r.length > 0))
-      grids.push({ sheet: sheet.name, ...grid });
-  }
-  if (grids.length === 0)
-    throw new Error("The workbook has no sheets with data.");
-  return grids;
+      <form action={action} className="inline-form">
+        <input type="hidden" name="scope" value={preview.scope} />
+        <input type="hidden" name="termId" value={preview.termId} />
+        <input type="hidden" name="fileName" value={preview.fileName} />
+        <input
+          type="hidden"
+          name="cards"
+          value={JSON.stringify(preview.cards)}
+        />
+        <input type="hidden" name="choices" value={JSON.stringify(choices)} />
+        <button type="submit" disabled={pending || problems > 0 || marks === 0}>
+          {pending ? "Saving…" : `Save ${marks} marks`}
+        </button>
+        {problems > 0 && (
+          <p className="error">
+            Fix the problems in the file, then upload it again.
+          </p>
+        )}
+        {result?.error && (
+          <p className="error" role="alert">
+            {result.error}
+          </p>
+        )}
+      </form>
+    </section>
+  );
 }
