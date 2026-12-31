@@ -13,6 +13,7 @@ import {
   mean,
   loadTermNames,
   termName,
+  assessmentLabel,
   BANDS,
   BAND_LABEL,
   fmt,
@@ -303,7 +304,7 @@ export default async function SubjectPage({ params, searchParams }) {
                   {assessments.map((a) => (
                     <tr key={a.key}>
                       <td>{termName(termNames, a.term)}</td>
-                      <td>{a.title}</td>
+                      <td>{assessmentLabel(a, termNames)}</td>
                       <td>{a.topic || <span className="muted">—</span>}</td>
                       <td>{a.maxVaries ? "varies" : a.max}</td>
                       <td>{a.students}</td>

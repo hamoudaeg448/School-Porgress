@@ -9,6 +9,7 @@ import {
   judge,
   loadAssessments,
   isReportResult,
+  assessmentLabel,
   mean,
   loadTermNames,
   termName,
@@ -125,6 +126,7 @@ export default async function StudentProfile({ params }) {
   const outlookRows = bySubject
     .map(([sid, items]) => ({
       ...subjectInfo.get(sid),
+      of: classAssessments.filter((a) => a.subjectId === sid).length,
       ...predict(
         items.map((q) => q.my.p),
         subjectInfo.get(sid).passMark,
@@ -455,7 +457,8 @@ export default async function StudentProfile({ params }) {
                             </>
                           ) : (
                             <td colSpan={5} className="muted">
-                              Not enough results yet
+                              Not enough results yet: marks in {o.n} of {o.of}{" "}
+                              assessments for this subject
                             </td>
                           )}
                         </tr>
@@ -497,7 +500,7 @@ export default async function StudentProfile({ params }) {
                     {quizRows.map((q) => (
                       <tr key={q.id}>
                         <td>{q.subject}</td>
-                        <td>{q.title}</td>
+                        <td>{assessmentLabel(q, termNames)}</td>
                         <td>{q.topic || <span className="muted">—</span>}</td>
                         <td>{termName(termNames, q.term)}</td>
                         <td>

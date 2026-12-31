@@ -199,3 +199,7 @@ export async function loadTermNames(yearId) {
   return Object.fromEntries(terms.map((t) => [t.number, t.name]));
 }
 export const termName = (names, n) => names?.[n] || `Term ${n}`;
+
+// The report-card import titles its results "Term 1 Result" after the term NUMBER; show the term's current name instead.
+export const assessmentLabel = (a, names) =>
+  isReportResult(a) ? `${termName(names, a.term)} result` : a.title;
