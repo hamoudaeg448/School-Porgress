@@ -1,3 +1,4 @@
+import Outlook from "@/components/Outlook";
 import ScoreBar from "@/components/ScoreBar";
 import { BarChart } from "@/components/charts";
 import { BAND_LABEL, bandOf, fmt, groupBy, mean, isReportResult, termName } from "@/lib/analytics";
@@ -5,7 +6,7 @@ import { BAND_LABEL, bandOf, fmt, groupBy, mean, isReportResult, termName } from
 const TERMS = [1, 2, 3];
 
 export default function ReportCard({ report, cls, year, classOverall, school, printed, termNames }) {
-  const { student, subjects, quizzes, overall, band, strengths, weaknesses } = report;
+  const { student, subjects, quizzes, outlook, overall, band, strengths, weaknesses } = report;
 
   // Quizzes and assessments are shown as charts (the term summary is already in the table above).
   const inTerm = quizzes.filter((q) => !isReportResult(q));
@@ -122,6 +123,8 @@ export default function ReportCard({ report, cls, year, classOverall, school, pr
               />
             </figure>
           )}
+
+          <Outlook rows={outlook} />
         </>
       )}
 

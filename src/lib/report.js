@@ -1,4 +1,5 @@
 import { db } from "./db";
+import { predict } from "./prediction";
 import { loadResults, loadAssessments, loadTermNames, weighted, groupBy, bandOf, judge, mean } from "./analytics";
 
 // Everything a printed report needs, for one student or for a whole class.
@@ -41,9 +42,19 @@ export async function loadReports({ classGroupId, studentId }) {
         .filter(Boolean)
         .sort((x, y) => x.subject.localeCompare(y.subject) || x.date - y.date);
 
+      // Same estimate as the student profile (quizzes are in date order within each subject).
+      const outlook = [...groupBy(quizzes, (q) => q.subjectId)]
+        .map(([subjectId, items]) => ({
+          name: items[0].subject,
+          passMark: items[0].passMark,
+          of: assessments.filter((a) => a.subjectId === subjectId).length,
+          ...predict(items.map((q) => q.my.p), items[0].passMark),
+        }))
+        .sort((a, b) => a.name.localeCompare(b.name));
+
       const overall = weighted(mine);
       return {
-        student, subjects, quizzes, overall, band: bandOf(overall),
+        student, subjects, quizzes, outlook, overall, band: bandOf(overall),
         strengths: subjects.filter((s) => s.strengths.length).sort((a, b) => b.avg - a.avg),
         weaknesses: subjects.filter((s) => s.weaknesses.length).sort((a, b) => a.avg - b.avg),
       };

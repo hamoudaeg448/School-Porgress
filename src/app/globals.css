@@ -287,3 +287,7 @@ h3 { font-size: 1rem; margin: 1rem 0 .25rem; }
 .report-chart h3 { margin: 0 0 .25rem; }
 .term-row { padding: .5rem 0; border-bottom: 1px solid var(--line); }
 .term-row:last-child { border-bottom: 0; }
+
+/* outlook section on the printed report */
+.report * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+@media print { .report .pie-card, .report .chart, .report .flat-grid > div { break-inside: avoid; } }
